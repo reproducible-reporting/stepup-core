@@ -22,7 +22,7 @@ import subprocess
 import sys
 import types
 import typing
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any, TextIO
 
 import attrs
@@ -1095,6 +1095,31 @@ _API_KEYWORD_ONLY = frozenset(
 _API_SHORT_NAMES = ("dest", "inp", "out", "vol", "workdir")
 """The names of path arguments that keep the short form of `step()` and `run()`."""
 
+_API_ORDER = (
+    ("inp",),
+    ("env",),
+    ("recheck",),
+    ("out",),
+    ("vol",),
+    ("workdir",),
+    None,
+    ("path_info", "step_info"),
+    ("optional", "need", "planning"),
+    ("resources",),
+    ("duration",),
+)
+"""The order of the keyword-only arguments of an API function.
+
+Each item is a slot that holds the names given, in any order among themselves.
+`None` is the slot of every other name, i.e. the options of the function itself.
+"""
+
+_API_RANKS = {name: rank for rank, names in enumerate(_API_ORDER) if names for name in names}
+"""The position of each name of `_API_ORDER` in the order of the keyword-only arguments."""
+
+_API_OWN_RANK = _API_ORDER.index(None)
+"""The position of the options of the function itself in the order of the keyword-only arguments."""
+
 
 def _is_path_annotation(annotation) -> bool:
     """Whether an annotation accepts a path, alone, optional or in a collection.
@@ -1117,7 +1142,9 @@ def _is_path_annotation(annotation) -> bool:
     )
 
 
-def _api_violations(function: Callable, long_path_names: bool) -> dict[str, list[str]]:
+def _api_violations(
+    function: Callable, long_path_names: bool, exempt: Collection[str] = ()
+) -> dict[str, list[str]]:
     """Check the signature of an API function against the conventions of StepUp.
 
     Parameters
@@ -1126,14 +1153,23 @@ def _api_violations(function: Callable, long_path_names: bool) -> dict[str, list
         The API function to check.
     long_path_names
         Whether every path argument without a short name must be named in the long form.
+    exempt
+        The names of the arguments that are exempt from all conventions.
+        They are also left out when the order of the other arguments is checked.
 
     Returns
     -------
     violations
         For each argument that breaks a convention, the descriptions of the broken conventions.
+        Two keyword-only arguments in the wrong order are both reported.
     """
+    parameters = [
+        parameter
+        for parameter in inspect.signature(function, eval_str=True).parameters.values()
+        if parameter.name not in exempt
+    ]
     violations = {}
-    for parameter in inspect.signature(function, eval_str=True).parameters.values():
+    for parameter in parameters:
         name = parameter.name
         found = []
         if name in _API_KEYWORD_ONLY and parameter.kind != inspect.Parameter.KEYWORD_ONLY:
@@ -1148,6 +1184,46 @@ def _api_violations(function: Callable, long_path_names: bool) -> dict[str, list
             and _is_path_annotation(parameter.annotation)
         ):
             found.append("is a path, so its name must be paths or start with path_ or paths_")
+        if found:
+            violations[name] = found
+    for name, found in _api_order_violations(parameters).items():
+        violations.setdefault(name, []).extend(found)
+    return violations
+
+
+def _api_order_violations(parameters: list[inspect.Parameter]) -> dict[str, list[str]]:
+    """Check the order of the keyword-only arguments of an API function.
+
+    Parameters
+    ----------
+    parameters
+        The parameters of the function, in the order of its signature.
+
+    Returns
+    -------
+    violations
+        For each keyword-only argument in the wrong place,
+        a description of the arguments that it must come before or after.
+    """
+    ranked = [
+        (parameter.name, _API_RANKS.get(parameter.name, _API_OWN_RANK))
+        for parameter in parameters
+        if parameter.kind == inspect.Parameter.KEYWORD_ONLY
+    ]
+    before = {name: [] for name, _ in ranked}
+    after = {name: [] for name, _ in ranked}
+    for i, (name0, rank0) in enumerate(ranked):
+        for name1, rank1 in ranked[i + 1 :]:
+            if rank0 > rank1:
+                after[name0].append(name1)
+                before[name1].append(name0)
+    violations = {}
+    for name, _ in ranked:
+        found = []
+        if before[name]:
+            found.append(f"must come before {', '.join(before[name])}")
+        if after[name]:
+            found.append(f"must come after {', '.join(after[name])}")
         if found:
             violations[name] = found
     return violations
@@ -1261,6 +1337,15 @@ class ConventionTests:
             if inspect.isfunction(getattr(module, name))
         }
 
+    def _api_exempt(self, api_name: str) -> set[str]:
+        """The arguments of an API function that are listed in `api_exceptions`."""
+        prefix = f"{api_name}."
+        return {
+            exception.removeprefix(prefix)
+            for exception in self.api_exceptions
+            if exception.startswith(prefix)
+        }
+
     def _console_scripts(self) -> dict[str, importlib.metadata.EntryPoint]:
         """The `console_scripts` entry points whose function is in `package`, by their names."""
         package = self._require_package()
@@ -1372,11 +1457,7 @@ class ConventionTests:
         [Signatures of API Functions](../extending/api.md#signatures-of-api-functions).
         """
         function = self._api_functions()[api_name]
-        violations = {
-            argument: found
-            for argument, found in _api_violations(function, self.api_long_path_names).items()
-            if f"{api_name}.{argument}" not in self.api_exceptions
-        }
+        violations = _api_violations(function, self.api_long_path_names, self._api_exempt(api_name))
         assert not violations, (
             f"The signature of {self.api_module}.{api_name}() breaks the conventions "
             "of API functions: "
@@ -1396,7 +1477,7 @@ class ConventionTests:
             api_name, _, argument = exception.partition(".")
             function = functions.get(api_name)
             if function is None or argument not in _api_violations(
-                function, self.api_long_path_names
+                function, self.api_long_path_names, self._api_exempt(api_name) - {argument}
             ):
                 needless.append(exception)
         assert not needless, (

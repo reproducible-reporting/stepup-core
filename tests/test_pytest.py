@@ -547,11 +547,11 @@ def api_good(
     path_src: StrPath,
     dest: StrPath | None = None,
     *,
-    paths_extra: Collection[StrPath] = (),
     inp: Collection[StrPath] = (),
     workdir: StrPath = "./",
-    path_info: StrPath | None = None,
+    paths_extra: Collection[StrPath] = (),
     sysinp: dict[str, StrPath] | None = None,
+    path_info: StrPath | None = None,
     optional: bool = False,
     duration: float | None = None,
 ):
@@ -587,18 +587,75 @@ def test_api_violations_short_path_names():
     assert "step_info" not in _api_violations(api_bad, False)
 
 
+def api_core_order(
+    command: str,
+    *,
+    inp: Collection[StrPath] = (),
+    env: Collection[str] = (),
+    recheck: bool = False,
+    out: Collection[StrPath] = (),
+    vol: Collection[StrPath] = (),
+    workdir: StrPath = "./",
+    shell: bool = False,
+    step_info: StrPath | None = None,
+    optional: bool = False,
+    planning: bool = False,
+    need: int = 0,
+    resources: str | None = None,
+    duration: float | None = None,
+    **kwargs,
+):
+    pass
+
+
+def api_bad_order(
+    path_src: StrPath,
+    *,
+    resources: str | None = None,
+    inp: Collection[StrPath] = (),
+    path_info: StrPath | None = None,
+    level: int = 0,
+    optional: bool = False,
+    out: Collection[StrPath] = (),
+):
+    pass
+
+
+def test_api_violations_core_order():
+    assert _api_violations(api_core_order, False) == {}
+
+
+def test_api_violations_bad_order():
+    assert _api_violations(api_bad_order, True) == {
+        "resources": ["must come after inp, path_info, level, optional, out"],
+        "inp": ["must come before resources"],
+        "path_info": ["must come before resources", "must come after level, out"],
+        "level": ["must come before resources, path_info", "must come after out"],
+        "optional": ["must come before resources", "must come after out"],
+        "out": ["must come before resources, path_info, level, optional"],
+    }
+
+
+def test_api_violations_exempt():
+    assert _api_violations(api_bad_order, True, {"resources", "out"}) == {
+        "path_info": ["must come after level"],
+        "level": ["must come before path_info"],
+    }
+
+
 class FakeApiTests(ConventionTests):
     package = "fake_api_pkg"
 
 
 @pytest.fixture
 def fake_api(monkeypatch):
-    """Install a package `fake_api_pkg` whose API module exports `api_good` and `api_bad`."""
+    """Install a package `fake_api_pkg` whose API module exports the `api_*` functions above."""
     package = types.ModuleType("fake_api_pkg")
     module = types.ModuleType("fake_api_pkg.api")
-    module.__all__ = ("ApiClass", "api_bad", "api_good")
+    module.__all__ = ("ApiClass", "api_bad", "api_bad_order", "api_good")
     module.ApiClass = type("ApiClass", (), {"__init__": api_bad})
     module.api_bad = api_bad
+    module.api_bad_order = api_bad_order
     module.api_good = api_good
     package.api = module
     monkeypatch.setitem(sys.modules, "fake_api_pkg", package)
@@ -606,7 +663,11 @@ def fake_api(monkeypatch):
 
 
 def test_api_functions(fake_api):
-    assert FakeApiTests()._api_functions() == {"api_bad": api_bad, "api_good": api_good}
+    assert FakeApiTests()._api_functions() == {
+        "api_bad": api_bad,
+        "api_bad_order": api_bad_order,
+        "api_good": api_good,
+    }
 
 
 def test_api_signature_good(fake_api):
@@ -634,6 +695,36 @@ def test_api_exceptions(fake_api):
 
     Tests().test_api_signature("api_bad")
     Tests().test_api_exceptions_needed()
+
+
+def test_api_signature_bad_order(fake_api):
+    message = (
+        r"api\.api_bad_order\(\) breaks .*: inp must come before resources; "
+        r"level must come before resources, path_info, must come after out; .*\."
+    )
+    with pytest.raises(AssertionError, match=message):
+        FakeApiTests().test_api_signature("api_bad_order")
+
+
+def test_api_exceptions_order(fake_api):
+    class Tests(FakeApiTests):
+        api_exceptions = ("api_bad_order.resources", "api_bad_order.out", "api_bad_order.level")
+
+    Tests().test_api_signature("api_bad_order")
+    Tests().test_api_exceptions_needed()
+
+
+def test_api_exceptions_order_needless(fake_api):
+    class Tests(FakeApiTests):
+        api_exceptions = (
+            "api_bad_order.resources",
+            "api_bad_order.out",
+            "api_bad_order.level",
+            "api_bad_order.inp",
+        )
+
+    with pytest.raises(AssertionError, match=r"\['api_bad_order\.inp'\]"):
+        Tests().test_api_exceptions_needed()
 
 
 def test_api_exceptions_needless(fake_api):

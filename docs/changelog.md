@@ -44,10 +44,12 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - `ConventionTests` in `stepup.core.pytest` checks the signatures of the functions
   in the module `api` of a package:
   the options of `step()` are keyword-only and keep their short names,
+  the keyword-only arguments come in a fixed order,
   and every other path argument has a name that starts with `path_` or `paths_`.
   The attributes `api_module`, `api_exceptions` and `api_long_path_names` adapt the test.
   The conventions are documented in
-  [Signatures of API Functions](extending/api.md#signatures-of-api-functions).
+  [Signatures of API Functions](extending/api.md#signatures-of-api-functions),
+  together with the standard paragraphs of the docstrings of API functions.
 - The pytest plugin `stepup.core.pytest` provides the fixture `path_tmp`,
   which is the directory of `tmp_path` as a `Path` of StepUp Core.
   The fixture of the same name in the `conftest.py` of an extension can be removed.
@@ -111,6 +113,14 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ### Changed
 
+- The keyword-only arguments of `step()`, `run()`, `call()` and `script()` are reordered
+  to follow the conventions of
+  [Order of the Keyword-Only Arguments](extending/api.md#order-of-the-keyword-only-arguments),
+  which only changes the order in which the reference documents them:
+  `shell` and `env_overrides` of `step()`, `shell` of `run()` and `args_file` of `call()`
+  come before `need`, `optional` or `planning`,
+  and `step_info` of `script()` comes after `workdir`.
+  Calls in a `plan.py` are not affected, and existing steps do not run again.
 - The message of `boolean()` in `stepup.core.converters` for an invalid value
   is `not a boolean: 'maybe'`, in the form of the other converters.
   It appears in the output of `stepup config` for an invalid boolean variable.

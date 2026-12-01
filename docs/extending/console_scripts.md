@@ -73,7 +73,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "dest",
         nargs="?",
-        help="Output destination: omitted, a directory with a trailing slash, or a file.",
+        help="Output destination: omitted, a directory with a trailing slash, or a file. "
+        "When omitted, the output is written next to the input file, with the extension .out. "
+        "When it is a directory, the output has the name of the input file, "
+        "with the extension .out. "
+        "A file must have the extension .out.",
     )
     args = parser.parse_args(argv)
     try:

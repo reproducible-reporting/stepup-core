@@ -395,10 +395,10 @@ def step(
     out: StrPath | Iterable[StrPath] = (),
     vol: StrPath | Iterable[StrPath] = (),
     workdir: StrPath = ".",
-    need: Need = Need.DEFAULT,
-    resources: dict[str, int] | str | None = None,
     shell: bool = False,
     env_overrides: dict[str, str] | None = None,
+    need: Need = Need.DEFAULT,
+    resources: dict[str, int] | str | None = None,
     duration: float | None = None,
 ) -> StepInfo:
     """Add a step to the build graph.
@@ -452,6 +452,19 @@ def step(
         (The default is the current directory.)
         It does not need to exist yet: StepUp creates it right before running the command,
         and removes it again when the step leaves the workflow and the directory is empty.
+    shell
+        When `True`, the command is passed to a POSIX shell,
+        which is explained under `command` of [`run()`][stepup.core.api.run].
+        When `False`, StepUp selects how to run the command from its form.
+    env_overrides
+        Step-specific environment variable overrides for the child process,
+        e.g. `{"OMP_NUM_THREADS": "4"}`.
+        These overrides (the variable **values** for the child process)
+        are distinct from `env` (the variable **names** the step is sensitive to):
+        a variable may not appear in both; otherwise a `StepUpError` is raised.
+        [`run()`][stepup.core.api.run] and [`plan()`][stepup.core.api.plan]
+        populate this automatically from leading `VAR=value` assignments in `command`;
+        direct callers of `step()` must pass this argument explicitly.
     need
         The level of necessity for the step.
         Three values are allowed:
@@ -469,15 +482,6 @@ def step(
         are treated as unavailable.
         The required units must be strictly positive and default to 1 when not given,
         e.g. `"gpu"` is equivalent to `"gpu:1"`.
-    env_overrides
-        Step-specific environment variable overrides for the child process,
-        e.g. `{"OMP_NUM_THREADS": "4"}`.
-        These overrides (the variable **values** for the child process)
-        are distinct from `env` (the variable **names** the step is sensitive to):
-        a variable may not appear in both; otherwise a `StepUpError` is raised.
-        [`run()`][stepup.core.api.run] and [`plan()`][stepup.core.api.plan]
-        populate this automatically from leading `VAR=value` assignments in `command`;
-        direct callers of `step()` must pass this argument explicitly.
     duration
         An initial estimate of the step's wall time in seconds,
         used by the scheduler (when `--duration` is enabled)
@@ -642,10 +646,10 @@ def call(
     out: StrPath | Iterable[StrPath] = (),
     vol: StrPath | Iterable[StrPath] = (),
     workdir: StrPath = ".",
+    args_file: StrPath | None = None,
     optional: bool = False,
     planning: bool = False,
     resources: dict[str, int] | str | None = None,
-    args_file: StrPath | None = None,
     duration: float | None = None,
     **kwargs: Any,
 ) -> StepInfo:
@@ -671,6 +675,12 @@ def call(
     env, recheck, vol, workdir, resources, duration
         See [`step()`][stepup.core.api.step] for more information.
         They are not forwarded to the function.
+    args_file
+        Full filename for the serialized arguments.
+        Relative paths are assumed to be relative to `workdir`.
+        When given, arguments are written to this file (format inferred from extension)
+        and passed via `--inp=<args_file>`;
+        when absent, a JSON string is embedded directly in the command.
     optional
         When `True`, the step only runs if its outputs are (indirectly) needed
         by a non-optional step (`Need.OPTIONAL`).
@@ -679,12 +689,6 @@ def call(
         When `True`, the step is scheduled as a planner (`Need.PLAN`).
         Use this when the called function registers further steps.
         Mutually exclusive with `optional`.
-    args_file
-        Full filename for the serialized arguments.
-        Relative paths are assumed to be relative to `workdir`.
-        When given, arguments are written to this file (format inferred from extension)
-        and passed via `--inp=<args_file>`;
-        when absent, a JSON string is embedded directly in the command.
     **kwargs
         Additional keyword arguments forwarded to the function.
         Must be serializable to JSON by the `cattrs` JSON converter.
@@ -1404,8 +1408,8 @@ def run(
     out: StrPath | Iterable[StrPath] = (),
     vol: StrPath | Iterable[StrPath] = (),
     workdir: StrPath = ".",
-    optional: bool = False,
     shell: bool = False,
+    optional: bool = False,
     resources: dict[str, int] | str | None = None,
     duration: float | None = None,
 ) -> StepInfo:
@@ -1474,7 +1478,11 @@ def run(
         which does not exist yet when the callable is called.
         This is also what one wants, since the executable already appears in the command itself.
         (The returned `step_info.inp` does include the executable.)
-    inp, env, recheck, out, vol, workdir, optional, resources, duration
+    inp, env, recheck, out, vol, workdir
+        See [`step()`][stepup.core.api.step] for more information.
+    shell
+        When `True`, the command is passed to a POSIX shell, as explained under `command`.
+    optional, resources, duration
         See [`step()`][stepup.core.api.step] for more information.
 
     Returns
@@ -1778,13 +1786,13 @@ def getenv(
 def script(
     executable: StrPath,
     *,
-    step_info: StrPath | None = None,
     inp: StrPath | Iterable[StrPath] = (),
     env: str | Iterable[str] = (),
     recheck: bool = False,
     out: StrPath | Iterable[StrPath] = (),
     vol: StrPath | Iterable[StrPath] = (),
     workdir: StrPath = ".",
+    step_info: StrPath | None = None,
     optional: bool = False,
     resources: dict[str, int] | str | None = None,
     duration: float | None = None,
@@ -1805,12 +1813,14 @@ def script(
         The path of a local executable that will be called with the argument `plan`.
         The file must be executable.
         The path of the script is assumed to be relative to `workdir`.
+    inp, env, recheck, out, vol, workdir
+        See [`step()`][stepup.core.api.step] for more information.
     step_info
         When given, the steps generated in the plan part of the executable
         are written to this `step_info` file.
         (See [stepup.core.stepinfo][] module for the file format.)
         This filename is relative to the work directory.
-    inp, env, recheck, out, vol, workdir, optional, resources, duration
+    optional, resources, duration
         See [`step()`][stepup.core.api.step] for more information.
 
     Returns

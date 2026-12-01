@@ -80,6 +80,28 @@ are keyword-only wherever they appear:
 Make the other options keyword-only too, so that a call in `plan.py` names them,
 even though the test only checks the options in this list.
 
+### Order of the Keyword-Only Arguments
+
+The keyword-only arguments come in the same order in every package,
+so that the signatures in the reference pages of all packages read alike:
+
+1. the options of `step()` that the function has: `inp`, `env`, `recheck`, `out`, `vol` and
+   `workdir`, in this order,
+2. the options of the function itself,
+3. `path_info`,
+4. `optional`, `resources` and `duration`, in this order.
+
+The options in the command of the step follow the order of the signature,
+see [Building the Command](#building-the-command),
+and so do the arguments in the parser of the console script,
+so that its help lists them in the same order as the reference page of the API function.
+
+A few arguments of StepUp Core itself take the place of one in this list.
+`need` of [`step()`][stepup.core.api.step] and `planning` of [`call()`][stepup.core.api.call]
+take the place of `optional`, because they select the same thing.
+The deprecated `step_info` of [`script()`][stepup.core.api.script] takes the place of `path_info`.
+Other options of StepUp Core, such as `shell`, are options of the function itself.
+
 ### Names of Path Arguments
 
 - **An argument with the same meaning as in `step()` keeps its short name:**
@@ -135,17 +157,120 @@ For example, `check_hrefs()` in StepUp Report checks links,
 and `sync_zenodo()` in StepUp Data uploads files to Zenodo,
 so neither of them has an argument `optional`.
 
+### Docstrings of API Functions
+
+The docstring of an API function is the text of its reference page,
+which users read side by side with those of the other packages.
+It uses the NumPy style, with the sections `Parameters`, `Returns`, `Raises` and `Notes`,
+and it repeats the following paragraphs word for word,
+so that the same argument is explained in the same way everywhere:
+
+- **`optional`, `resources` and `duration`** each have a standard paragraph,
+  as in the example below.
+  StepUp Core explains these options in `step()`, to which the standard paragraphs refer,
+  so that its other functions refer to `step()` for them as a group.
+- **The `Returns` section** names the result `step_info`,
+  and explains it as "Holds relevant information of the step, useful for defining follow-up steps."
+- **The `Notes` section** says when the environment variables in the path arguments
+  are substituted, with the paragraph in the example below.
+- **`dest`** starts with "Output destination:" followed by what it may be,
+  e.g. "`None`, a directory with a trailing slash, or a file.",
+  and then has one sentence for each of these cases, in the same order.
+  The help of `dest` in the parser of the console script has the same sentences,
+  with "omitted" in place of `None`.
+- **A default that is read from an environment variable** is phrased in one of two ways.
+  When `None` only means that the argument is not given,
+  the sentence is "The default is `${STEPUP_SPAM_DPI}`, or `96` when the variable is not set."
+  When an empty or false value has a meaning of its own,
+  e.g. an empty list of additional arguments for a program,
+  the sentence names the console script that reads the variable:
+  "When `None`, `spam-convert-svg` uses `${STEPUP_SPAM_ARGS}`, split like a shell command,
+  or no additional arguments when the variable is not set."
+- **An option that may have no effect** says when it is used,
+  see [Options Without Effect](#options-without-effect).
+- **`path_info`** starts with the sentence given in
+  [Step Info Files](console_scripts.md#step-info-files).
+
+For example, the docstring of `convert_svg()`, whose console script reads the resolution from
+the variable `STEPUP_SPAM_DPI`, looks as follows:
+
+```python
+from stepup.core.path import StrPath
+from stepup.core.stepinfo import StepInfo
+
+
+def convert_svg(
+    path_svg: StrPath,
+    dest: StrPath | None = None,
+    *,
+    dpi: int | None = None,
+    optional: bool = False,
+    resources: dict[str, int] | str | None = None,
+    duration: float | None = None,
+) -> StepInfo:
+    """Convert an SVG file to a PNG file.
+
+    Parameters
+    ----------
+    path_svg
+        The SVG file to convert.
+    dest
+        Output destination: `None`, a directory with a trailing slash, or a file.
+        When `None`, the output is written next to `path_svg`, with the extension `.png`.
+        When `dest` is a directory, the output has the name of `path_svg`,
+        with the extension `.png`.
+        A file must have the extension `.png`.
+    dpi
+        The resolution of the PNG file in dots per inch.
+        The default is `${STEPUP_SPAM_DPI}`, or `96` when the variable is not set.
+    optional
+        When `True`, the step is only executed when needed by other steps.
+    resources
+        Named resources required to run this step, e.g. `{"gpu": 1}`.
+        See `stepup.core.api.step()` for details.
+    duration
+        An initial estimate of the step's wall time in seconds.
+        See `stepup.core.api.step()` for details.
+
+    Returns
+    -------
+    step_info
+        Holds relevant information of the step, useful for defining follow-up steps.
+
+    Raises
+    ------
+    PathError
+        When `path_svg` does not have the extension `.svg`,
+        or when `dest` is a file without the extension `.png`.
+
+    Notes
+    -----
+    Environment variables in all path arguments are substituted immediately,
+    and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
+    These substitutions are based on the state of `os.environ` in the calling script,
+    at the time this function is called, not when the step is executed.
+    """
+```
+
 ### Testing the Signatures
 
 [`ConventionTests`][stepup.core.pytest.ConventionTests]
 checks the signatures of the functions in `__all__` of the module `api` of a package
 (see [Testing an Extension](testing.md) for how to use it),
-and reports every argument that breaks one of the conventions above.
+and reports every argument that is not keyword-only, is out of order or has the wrong name,
+following the conventions above.
+It does not check the docstrings.
+It only compares the order of the keyword-only arguments,
+and treats every name that is not listed in
+[Order of the Keyword-Only Arguments](#order-of-the-keyword-only-arguments)
+as an option of the function itself.
+Two arguments in the wrong order are both reported.
 Other names in `__all__`, e.g. classes, are not checked.
 The following attributes of a subclass adapt the test to a package:
 
 - `api_exceptions` lists the arguments that are exempt from all conventions,
   as `function.argument`, each with a comment that gives the reason.
+  They are also left out when the order of the other arguments is compared.
   An exception that is not needed makes the test fail,
   so that the list does not outlive its reasons.
 - `api_module` names another module, relative to the package,
