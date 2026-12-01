@@ -38,14 +38,14 @@ def driver() -> None:
     """
     ns = inspect.currentframe().f_back.f_globals
     script_path = ns.get("__file__", sys.argv[0])
-    args = _parse_args(script_path)
+    args = parse_args(script_path)
     if args.function is None:
         _print_list(script_path, ns)
     else:
         _dispatch(script_path, ns, args)
 
 
-def _parse_args(script_path: str) -> argparse.Namespace:
+def parse_args(script_path: str) -> argparse.Namespace:
     """Parse command line arguments for `driver()`."""
     parser = argparse.ArgumentParser(
         prog=script_path,
