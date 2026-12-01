@@ -237,14 +237,14 @@ def test_named_glob_single_anonymous():
 def test_named_glob_single_not_one(paths: list[str]):
     ng = NamedGlob("*.txt")
     ng.extend(paths)
-    with pytest.raises(StepUpError, match="not just one"):
+    with pytest.raises(StepUpError, match=r"matches of \*\.txt, not just one"):
         ng.single()
 
 
 def test_named_glob_match_single_multiple():
     ng = NamedGlob("${*inp}_*.txt", {"inp": "prefix"})
     ng.extend(["prefix_a.txt", "prefix_b.txt"])
-    with pytest.raises(StepUpError, match="Multiple files matched"):
+    with pytest.raises(StepUpError, match=r"instead of one: prefix_a\.txt, prefix_b\.txt"):
         _ = next(iter(ng.matches())).single
 
 

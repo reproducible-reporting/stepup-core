@@ -311,7 +311,8 @@ def _from_file(data: dict, filename: StrPath, base: str) -> StepInfo:
     """Structure a step info read from a file in the directory `base`."""
     if "abs_workdir" in data or "is_abs" in data:
         raise StepUpError(
-            f"A step info in {filename} contains abs_workdir or is_abs instead of workdir."
+            f"A step info in {filename} contains abs_workdir or is_abs instead of workdir. "
+            "Write step info files with dump_step_info()."
         )
     workdir = coerce_path(data.pop("workdir", "."))
     data["abs_workdir"] = anchor_path(workdir, base)

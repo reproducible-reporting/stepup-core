@@ -42,8 +42,8 @@ SubParsers = argparse._SubParsersAction
 ToolFunc = Callable[[argparse.Namespace], None]
 """The implementation of a StepUp subcommand: it takes the parsed arguments and returns nothing.
 
-A mistake that the user can fix is raised as a `UsageError`, usually a `ToolError`,
-which `stepup` turns into a short message on standard error.
+A mistake that the user can fix is raised as a `ToolError`, or as another `ReportedError`
+or `UsageError`, which `stepup` turns into a short message on standard error.
 A tool that must end the process with a specific exit code calls `sys.exit`.
 """
 

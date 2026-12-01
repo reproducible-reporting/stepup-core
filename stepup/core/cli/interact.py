@@ -14,7 +14,7 @@ from collections.abc import Generator
 
 from ..api import get_rpc_client
 from ..constants import DIRECTOR_LOG
-from ..exceptions import RPCError, ToolError
+from ..exceptions import ToolError
 from ..path import Path, get_stepup_root
 from ..rpc.client import NO_RPC_TIMEOUT, SocketSyncRPCClient
 from .config_loader import ConfigLoader
@@ -111,15 +111,17 @@ def _connect_director() -> Generator[SocketSyncRPCClient]:
     ------
     ToolError
         If the director could not be reached.
-        A `UsageError` raised by the director itself passes through:
-        the call did reach the director, which rejected it with a message of its own.
+        An error raised by the director itself passes through,
+        because the call did reach the director.
+        A `UsageError` then carries a message of its own,
+        and an `RPCError` the traceback of what is probably a bug in the director.
     """
     client = get_rpc_client(wait_for_director_socket())
     try:
         yield client
     except TimeoutError as exc:
         raise ToolError(f"Timeout while connecting to the StepUp director: {exc}") from exc
-    except (OSError, RPCError) as exc:
+    except OSError as exc:
         raise ToolError(f"Could not connect to the StepUp director: {exc}") from exc
     # Closing tells the director's side of the connection to wind down.
     # A director that has just accepted a shutdown may be gone by now,

@@ -18,7 +18,7 @@ from .cli.config_loader import (
 from .cli.tool import print_error
 from .converters import boolean
 from .enums import ReturnCode
-from .exceptions import ConfigError, StepUpError, UsageError
+from .exceptions import ConfigError, ReportedError, StepUpError, UsageError
 from .path import get_stepup_root
 from .platform.stdio import write_utf8_unless_terminal
 from .utils import is_debug
@@ -44,7 +44,8 @@ def sb_main() -> None:
 def main() -> None:
     """Run a StepUp subcommand and decide the exit status from the exception that reaches here.
 
-    A `UsageError` is a mistake the user can fix, so it is reported as a short message.
+    A `UsageError` or a `ReportedError` is a mistake the user can fix,
+    so it is reported as a short message.
     Any other exception keeps its traceback, because it points at a bug in StepUp.
     `STEPUP_DEBUG` turns the first case into the second one,
     which is also the only way to see where a usage error was raised.
@@ -55,7 +56,7 @@ def main() -> None:
     write_utf8_unless_terminal()
     try:
         _run_subcommand()
-    except UsageError as exc:
+    except (UsageError, ReportedError) as exc:
         if is_debug():
             raise
         print_error(str(exc))

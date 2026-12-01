@@ -9,7 +9,7 @@ from typing import Self, TypeVar
 
 import attrs
 
-from ..exceptions import ConsistencyError, CyclicError, GraphError
+from ..exceptions import ConsistencyError, CyclicError
 from .sqlite3 import DBSession
 
 __all__ = ("Node", "NodeType", "Root", "Trellis")
@@ -131,6 +131,14 @@ SELECT EXISTS (SELECT 1 FROM all_sink WHERE current = ?)
 
 
 NodeType = TypeVar("NodeType", bound="Node")
+
+
+def _cyclic_message(source: "Node", sink: "Node") -> str:
+    """Explain why `source` cannot become a source of `sink`."""
+    return (
+        f"Cyclic dependency: {sink.key()} cannot depend on {source.key()}, "
+        f"which already depends on {sink.key()}."
+    )
 
 
 @attrs.define(frozen=True)
@@ -478,32 +486,33 @@ class Node:
         # Propagate the inherited detached property to all product nodes.
         self.db.execute(RECURSIVELY_SET_DETACHED, (self.i, detached))
 
-    def check_sources_acyclic(self, source_is: Iterable[int]) -> None:
+    def check_sources_acyclic(self, sources: Iterable["Node"]) -> None:
         """Verify that several new source edges can be added without introducing a cycle.
 
         This computes the set of (indirect) sinks of this node once,
-        and checks all candidate source identifiers against it.
+        and checks all candidate sources against it.
         It must only be used when this node is the **sink** of every candidate edge
         in the batch, since adding such edges cannot change what this node can reach
         going forward.
 
         Parameters
         ----------
-        source_is
-            Identifiers of candidate source nodes that would each become
-            a new source of this node.
+        sources
+            Candidate source nodes that would each become a new source of this node.
 
         Raises
         ------
         CyclicError
-            If any of the given identifiers is an (indirect) sink of this node
+            If any of the given nodes is an (indirect) sink of this node
             (or is this node itself), which means the corresponding edge would
             introduce a cyclic dependency.
+            The message names the first such node in the order of `sources`.
         """
         cur = self.db.execute(RECURSE_SINKS + SELECT_ALL_SINKS, (self.i,))
         sink_is = {row[0] for row in cur}
-        if not sink_is.isdisjoint(source_is):
-            raise CyclicError("New relation introduces a cyclic dependency")
+        for source in sources:
+            if source.i in sink_is:
+                raise CyclicError(_cyclic_message(source, self))
 
     def add_source(self, source: "Node", skip_cycle_check: bool = False) -> int:
         """Add a source-sink relation.
@@ -527,21 +536,23 @@ class Node:
         CyclicError
             If `skip_cycle_check` is `False` and the new edge would introduce
             a cyclic dependency.
-        GraphError
-            If the relation already exists.
+        ConsistencyError
+            If the relation already exists or one of the nodes is not in the database.
         """
         if not skip_cycle_check:
             # Check whether the new edge would introduce a cyclic dependency.
             cur = self.db.execute(RECURSE_SINKS + SELECT_CYCLIC, (self.i, source.i))
             if cur.fetchone()[0] > 0:
-                raise CyclicError("New relation introduces a cyclic dependency")
+                raise CyclicError(_cyclic_message(source, self))
         try:
             cur = self.db.execute(
                 "INSERT INTO dependency(source, sink) VALUES(?, ?)",
                 (source.i, self.i),
             )
         except sqlite3.IntegrityError as exc:
-            raise GraphError("Relation already exists") from exc
+            raise ConsistencyError(
+                f"Cannot add the relation from {source.key()} to {self.key()}: {exc}"
+            ) from exc
         return cur.lastrowid
 
     def del_sources(self, sources: list["Node"]):

@@ -127,9 +127,25 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - A malformed named glob pattern, e.g. an empty pattern or a wildcard `${*}` without a name,
   raises a `StepUpError` instead of a `ValueError`, also in `glob()` and `static()`.
   So do `single()` of `NamedGlob` and `single` of `NamedGlobMatch`
-  when there is not exactly one match.
+  when there is not exactly one match,
+  with a message that names the pattern or the matching files, respectively.
   `StepUpError` is a subclass of `ValueError`.
   Like any `UsageError`, these errors are reported without a traceback.
+- **Breaking:** `ToolError` is a subclass of `ReportedError` instead of `UsageError`,
+  because it is not caused by the code of a workflow.
+  `stepup` reports every `ReportedError` of a subcommand as a short message, like a `UsageError`.
+  Code that catches `UsageError` to handle a `ToolError` must catch `ToolError` instead.
+- A cyclic dependency is reported with the two nodes of the rejected relation,
+  e.g. "Cyclic dependency: file:out.txt cannot depend on step:./work.py,
+  which already depends on file:out.txt.",
+  for a step that declares `out.txt` as both an input and an output.
+- `load_step_info()` tells to write the file with `dump_step_info()`
+  when it finds `abs_workdir` or `is_abs` in a step info file.
+- `apply_affixes()` in `stepup.core.path` raises a `ValueError` instead of a `PathError`
+  for an invalid `leading` or `trailing` argument.
+- A few checks of the workflow graph that no call of an API function can fail
+  raise a `ConsistencyError` instead of a `GraphError`,
+  e.g. for a `release()` without a matching `hold()`, so that their traceback is kept.
 - Error messages write the name of an argument in backticks,
   e.g. "`optional` and `planning` are mutually exclusive",
   and some of them now quote the offending value.
@@ -142,6 +158,9 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ### Fixed
 
+- `stepup wait`, `stepup shutdown` and the other subcommands that talk to the director
+  report an exception that the director raised during the call with its traceback,
+  instead of the message "Could not connect to the StepUp director".
 - `render_jinja()` substitutes the environment variables in the paths of the template,
   the variable files and the destination before it derives the output file.
   A destination such as `${OUT}` with `OUT=out/` was taken as a file name without a suffix,

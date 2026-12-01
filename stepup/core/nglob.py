@@ -165,7 +165,7 @@ class NamedGlobMatch:
             if len(result) == 0:
                 raise StepUpError("No files matched.")
             if len(result) > 1:
-                raise StepUpError("Multiple files matched.")
+                raise StepUpError(f"Multiple files matched instead of one: {', '.join(result)}")
             result = result[0]
         return result
 
@@ -326,7 +326,7 @@ class NamedGlob:
         """
         files = self.files()
         if len(files) != 1:
-            raise StepUpError(f"There are {len(files)} matches, not just one.")
+            raise StepUpError(f"There are {len(files)} matches of {self.pattern}, not just one.")
         return files[0]
 
     def __bool__(self) -> bool:

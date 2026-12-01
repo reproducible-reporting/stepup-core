@@ -374,7 +374,7 @@ def test_load_step_info_rejects_exchange_format(project: Path, key: str):
     data = {"inp": ["a.txt"], key: data[key]}
     with open("info.json", "w", encoding="utf-8", newline="\n") as f:
         json.dump([data], f)
-    with pytest.raises(StepUpError, match=r"info\.json"):
+    with pytest.raises(StepUpError, match=r"info\.json .* dump_step_info\(\)"):
         load_step_info("info.json")
 
 

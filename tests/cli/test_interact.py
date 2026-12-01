@@ -148,7 +148,7 @@ def test_connect_director_passes_usage_error(monkeypatch: pytest.MonkeyPatch) ->
     """A director-side usage error passes through, instead of becoming a connection problem.
 
     The director was reached just fine: it is the call itself that was rejected,
-    so the `Could not connect ...` wording of the `RPCError` clause would be wrong.
+    so the `Could not connect ...` wording of a `ToolError` would be wrong.
     """
     client = FakeClient()
     _fake_director(monkeypatch, client)
@@ -157,13 +157,10 @@ def test_connect_director_passes_usage_error(monkeypatch: pytest.MonkeyPatch) ->
     assert not client.closed
 
 
-def test_connect_director_wraps_rpc_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A failure to reach the director becomes a `ToolError` that names the cause."""
+def test_connect_director_passes_rpc_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An `RPCError` means the call reached the director, so it is not reworded."""
     _fake_director(monkeypatch, FakeClient())
-    with (
-        pytest.raises(ToolError, match="Could not connect to the StepUp director: no reply"),
-        interact._connect_director(),
-    ):
+    with pytest.raises(RPCError, match="no reply"), interact._connect_director():
         raise RPCError("no reply")
 
 

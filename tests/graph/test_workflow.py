@@ -184,7 +184,7 @@ async def test_step(wfs: Workflow):
         assert {r.path for r in step.out_paths()} == {"sub/bar.txt"}
 
     # Redefining the boot script is not allowed.
-    with pytest.raises(GraphError):
+    with pytest.raises(ConsistencyError, match="Boot step already defined"):
         async with wfs.db:
             wfs.define_step(
                 wfs.root, "cp foo.txt sub/bar.txt", inp_paths=["foo.txt"], out_paths=["sub/bar.txt"]
@@ -467,7 +467,7 @@ async def test_redefine_boot(wfs: Workflow):
         to_check = wfs.define_step(wfs.root, "echo 1")
         assert to_check == {}
         step = wfs.find(Step, "echo 1")
-    with pytest.raises(GraphError):
+    with pytest.raises(ConsistencyError, match="Boot step already defined"):
         async with wfs.db:
             wfs.define_step(wfs.root, "echo 2")
     async with wfs.db:

@@ -8,7 +8,7 @@ import re
 import pytest
 
 from stepup.core.enums import Need
-from stepup.core.exceptions import GraphError, RPCError
+from stepup.core.exceptions import RPCError
 from stepup.core.path import Path
 from stepup.core.rpc.client import SocketAsyncRPCClient
 
@@ -320,17 +320,16 @@ async def test_hold_nested_rpc_smoke(client: SocketAsyncRPCClient):
     await client("wait_for_idle")
 
 
-async def test_release_without_hold_raises_graph_error(client: SocketAsyncRPCClient):
+async def test_release_without_hold_raises_consistency_error(client: SocketAsyncRPCClient):
     """`release()` with no matching `hold()` raises rather than corrupting scheduler state.
 
-    The director's `GraphError` is a `UsageError`, so the client re-raises that same class
-    instead of wrapping it in an `RPCError`.
-    That requires `STEPUP_DEBUG` to be unset, which the `_unset_stepup_debug` fixture
-    in `conftest.py` guarantees.
+    `hold()` in `stepup.core.api` always pairs the calls, so this points at a bug in StepUp.
+    The director's `ConsistencyError` is therefore not a `UsageError`,
+    and the client wraps it in an `RPCError` that carries the director-side traceback.
     """
     try:
         job_i = _get_job_i()
-        with pytest.raises(GraphError):
+        with pytest.raises(RPCError, match=r"ConsistencyError: Step .* is not holding"):
             await client("release_dispatch", job_i)
     finally:
         with open("DONE.txt", "w", encoding="utf-8", newline="\n") as fh:

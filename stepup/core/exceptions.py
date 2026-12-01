@@ -45,6 +45,7 @@ class ReportedError(Exception):
 
     An exception class of shared code that console scripts call
     takes this class as an extra base, as `StepUpError` and `ConfigError` do.
+    The `stepup` command reports it in the same way, e.g. for a `ToolError`.
     It is not a base of `UsageError` itself,
     which is meant for errors in `plan.py` and other local scripts of a workflow.
     """
@@ -56,7 +57,7 @@ class ReportedError(Exception):
 
 
 class UsageError(Exception):
-    """Base class for errors that the user can fix by changing their own code.
+    """Base class for errors that the user can fix by changing their workflow or its configuration.
 
     These are reported as a short message without a traceback, unless `STEPUP_DEBUG` is set:
     a step or a `stepup` subcommand that raises one ends with return code `1`,
@@ -79,11 +80,13 @@ class ConfigError(UsageError, ReportedError, ValueError):
     """
 
 
-class ToolError(UsageError):
+class ToolError(ReportedError):
     """An error raised by a `stepup` subcommand, i.e. by a tool.
 
     This is what a tool raises for a situation that the user is expected to run into,
     such as a command that needs a workflow database in a directory that has none.
+    It is not a `UsageError`, because it is not caused by the code of the workflow
+    and it does not cross an RPC call.
     """
 
 

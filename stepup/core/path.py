@@ -330,21 +330,20 @@ def apply_affixes(path: StrPath, leading: str, trailing: str) -> Path:
     PathError
         If the path already has a leading or trailing slash
         and the corresponding affix is not empty.
-    PathError
-        If `leading` is neither `""` nor `"./"`.
-    PathError
-        If `trailing` is neither `""` nor `"/"`.
+    ValueError
+        If `leading` is neither `""` nor `"./"`,
+        or if `trailing` is neither `""` nor `"/"`.
     """
     path = coerce_str(path)
     if leading != "":
         if leading != "./":
-            raise PathError(f"`leading` must be '' or './', got {leading!r}")
+            raise ValueError(f"`leading` must be '' or './', got {leading!r}")
         if path.startswith(("/", "./")):
             raise PathError(f"Path already has a leading slash: {path}")
         path = leading + path
     if trailing != "":
         if trailing != "/":
-            raise PathError(f"`trailing` must be '' or '/', got {trailing!r}")
+            raise ValueError(f"`trailing` must be '' or '/', got {trailing!r}")
         if path.endswith("/"):
             raise PathError(f"Path already has a trailing slash: {path}")
         path = path + trailing

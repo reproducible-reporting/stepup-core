@@ -9,7 +9,7 @@ import attrs
 import pytest
 import pytest_asyncio
 
-from stepup.core.exceptions import ConsistencyError, CyclicError, GraphError
+from stepup.core.exceptions import ConsistencyError, CyclicError
 from stepup.core.graph.sqlite3 import DBSession
 from stepup.core.graph.trellis import Node, Root, Trellis
 
@@ -69,13 +69,13 @@ async def test_supply_missing_nodes(trellis):
     async with trellis.db:
         fake3 = Node(trellis, 3, "fake3")
         fake4 = Node(trellis, 4, "fake3")
-    with pytest.raises(GraphError):
+    with pytest.raises(ConsistencyError, match="Cannot add the relation"):
         async with trellis.db:
             fake3.add_source(trellis.root)
-    with pytest.raises(GraphError):
+    with pytest.raises(ConsistencyError, match="Cannot add the relation"):
         async with trellis.db:
             trellis.root.add_source(fake4)
-    with pytest.raises(GraphError):
+    with pytest.raises(ConsistencyError, match="Cannot add the relation"):
         async with trellis.db:
             fake3.add_source(fake4)
 
@@ -603,7 +603,7 @@ async def test_duplicate_dependency(lt):
         foo0 = lt.create(Foo, lt.root, "0", value=0)
         foo1 = lt.create(Foo, foo0, "1", value=1)
         foo0.add_source(foo1)
-        with pytest.raises(GraphError):
+        with pytest.raises(ConsistencyError, match="Cannot add the relation"):
             foo0.add_source(foo1)
 
 
@@ -631,7 +631,7 @@ async def test_cyclic3(lt):
         foo2 = lt.create(Foo, lt.root, "2", value=2)
         foo1.add_source(foo0)
         foo2.add_source(foo1)
-        with pytest.raises(CyclicError):
+        with pytest.raises(CyclicError, match="f:0 cannot depend on f:2, which already"):
             foo0.add_source(foo2)
 
 
@@ -644,13 +644,15 @@ async def test_check_sources_acyclic(lt):
         foo1.add_source(foo0)  # foo0 -> foo1
         foo2.add_source(foo1)  # foo1 -> foo2 (foo0's indirect sinks: {foo0, foo1, foo2})
         # foo3 is unrelated: not a sink of foo0.
-        with pytest.raises(CyclicError):
+        with pytest.raises(
+            CyclicError, match="f:0 cannot depend on f:2, which already depends on f:0"
+        ):
             # foo2 in the batch would close a cycle; the whole batch must be rejected
             # before any edge is inserted.
-            foo0.check_sources_acyclic([foo3.i, foo2.i])
+            foo0.check_sources_acyclic([foo3, foo2])
         assert list(foo0.sources()) == []
         # An all-acyclic batch does not raise.
-        foo0.check_sources_acyclic([foo3.i])
+        foo0.check_sources_acyclic([foo3])
 
 
 async def test_add_source_skip_cycle_check(lt):

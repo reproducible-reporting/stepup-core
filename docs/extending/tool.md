@@ -53,6 +53,9 @@ The examples below assume that you want to add a tool called `fancy` to the Step
             raise ToolError(f"File does not exist: {args.path}")
     ```
 
+    `ToolError` is a [`ReportedError`][stepup.core.exceptions.ReportedError],
+    and `stepup` reports every `ReportedError` and `UsageError` in the same way,
+    e.g. a `StepUpError` raised by a function of `stepup.core.path`.
     Any other exception keeps its traceback,
     because it points at a bug rather than at something the user can act on.
     Setting `STEPUP_DEBUG` also shows the traceback of a `ToolError`.

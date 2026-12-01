@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from stepup.core.enums import Need, StepState
-from stepup.core.exceptions import GraphError
+from stepup.core.exceptions import ConsistencyError
 from stepup.core.graph.file import FILE_SCHEMA
 from stepup.core.graph.sqlite3 import connect
 from stepup.core.graph.step import RECURSIVE_CHECK_WITH_PRODUCTS, STEP_SCHEMA, Step
@@ -229,7 +229,7 @@ def test_release_without_hold_raises(con):
     """Calling `release()` without a preceding `hold()` raises rather than corrupting state."""
     _insert_step(con, 2, 1)
     step_a = _make_step(con, 2)
-    with pytest.raises(GraphError):
+    with pytest.raises(ConsistencyError, match="is not holding"):
         step_a.release()
 
 
@@ -241,7 +241,7 @@ def test_release_more_than_hold_raises(con):
     step_a = _make_step(con, 2)
     step_a.hold()
     step_a.release()
-    with pytest.raises(GraphError):
+    with pytest.raises(ConsistencyError, match="is not holding"):
         step_a.release()
 
 

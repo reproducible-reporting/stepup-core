@@ -14,7 +14,13 @@ import pytest
 from stepup.core import __main__ as cli
 from stepup.core.cli.config_loader import ConfigProblem
 from stepup.core.enums import ReturnCode
-from stepup.core.exceptions import ConfigError, ConsistencyError, GraphError, ToolError
+from stepup.core.exceptions import (
+    ConfigError,
+    ConsistencyError,
+    GraphError,
+    ReportedError,
+    ToolError,
+)
 
 
 @pytest.fixture
@@ -40,7 +46,9 @@ def _raise_in_tool(monkeypatch: pytest.MonkeyPatch, exc: BaseException) -> None:
 
 
 @pytest.mark.parametrize(
-    "exc", [ToolError("boom"), ConfigError("boom"), GraphError("boom")], ids=type
+    "exc",
+    [ToolError("boom"), ConfigError("boom"), GraphError("boom"), ReportedError("boom")],
+    ids=type,
 )
 def test_usage_error_becomes_short_message(
     exc: Exception,
@@ -48,7 +56,7 @@ def test_usage_error_becomes_short_message(
     capsys: pytest.CaptureFixture,
     not_debug: None,
 ) -> None:
-    """Every `UsageError` is reported the same way, whichever subcommand raised it."""
+    """Every `UsageError` and `ReportedError` is reported the same way, whichever tool raised it."""
     _raise_in_tool(monkeypatch, exc)
     with pytest.raises(SystemExit) as exc_info:
         cli.main()
@@ -67,7 +75,7 @@ def test_usage_error_keeps_traceback_with_debug(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_internal_error_keeps_traceback(monkeypatch: pytest.MonkeyPatch, not_debug: None) -> None:
-    """An error that is not a `UsageError` points at a bug in StepUp, so it keeps its traceback."""
+    """Any other error points at a bug in StepUp, so it keeps its traceback."""
     _raise_in_tool(monkeypatch, ConsistencyError("boom"))
     with pytest.raises(ConsistencyError, match="boom"):
         cli.main()

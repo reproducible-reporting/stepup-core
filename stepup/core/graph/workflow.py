@@ -1690,7 +1690,7 @@ class Workflow(Trellis):
         for i, label in self.db.execute(sql, (path,)):
             trees.append(StaticTree(self, i, label))
         if len(trees) > 1:
-            raise GraphError(f"Multiple static trees match: {path}")
+            raise ConsistencyError(f"Multiple static trees match: {path}")
         if len(trees) == 1:
             return trees[0]
         return None
@@ -1921,9 +1921,9 @@ class Workflow(Trellis):
         (via `Node.check_sources_acyclic`) instead of once per path.
         """
         resolved = [self._resolve_supply_file(step, path, require_new_edge) for path in paths]
-        new_file_is = [file.i for file, _, _, new_relation in resolved if new_relation]
-        if len(new_file_is) > 0:
-            step.check_sources_acyclic(new_file_is)
+        new_files = [file for file, _, _, new_relation in resolved if new_relation]
+        if len(new_files) > 0:
+            step.check_sources_acyclic(new_files)
         return [
             _SupplyInfo(
                 file,
@@ -2262,7 +2262,7 @@ class Workflow(Trellis):
         """
         # If it is a boot step, check that there was no boot step yet.
         if creator.i == self.root.i and any(self.root.products(Step)):
-            raise GraphError("Boot step already defined.")
+            raise ConsistencyError("Boot step already defined.")
 
         # Normalize arguments
         inp_paths = sorted(set(inp_paths))

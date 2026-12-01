@@ -11,7 +11,7 @@ import attrs
 
 from ..cattrs import json_converter
 from ..enums import FILE_STATES_BY_ROLE, FileRole, FileState, Need, StepState
-from ..exceptions import GraphError
+from ..exceptions import ConsistencyError
 from ..hash import FileHash, StepHash, fmt_full_digest
 from ..nglob import NamedGlob, convert_nglob_to_regex
 from ..path import Path
@@ -963,7 +963,7 @@ class Step(Node):
 
         Raises
         ------
-        GraphError
+        ConsistencyError
             If this step is not currently holding, i.e. `release()` was called more often
             than `hold()`.
         """
@@ -973,7 +973,9 @@ class Step(Node):
             (self.i,),
         ).fetchone()
         if row is None:
-            raise GraphError(f"Step {self.key()} is not holding; release() has no matching hold().")
+            raise ConsistencyError(
+                f"Step {self.key()} is not holding; release() has no matching hold()."
+            )
         if row[0] == 0:
             # Only a 1 -> 0 transition can newly unblock any descendant's dispatch eligibility.
             self._flag_checks_with_products()
