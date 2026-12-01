@@ -69,6 +69,15 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - `ConventionTests.example_rc` and `ConventionTests.test_example_return_code_constants`,
   because the `example.rc` of StepUp Core is tested in its own test suite.
 
+### Fixed
+
+- `loadns()` amends the step with its files before it reads them,
+  so a step that loads a file built by another step is deferred until the file exists,
+  instead of failing on the missing file.
+  This also holds for the file of keyword arguments of a step defined with `call()`.
+  Outside a build, a missing file raises `PathError` instead of `FileNotFoundError`,
+  unless `do_amend=False`.
+
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
 
 ### Changed

@@ -281,6 +281,20 @@ def test_loadns_pathlib(path_tmp):
     assert ns.a == 10
 
 
+def test_loadns_amend_before_read(monkeypatch, amend_sub):
+    """A file that is not built yet defers the step instead of failing to open."""
+    monkeypatch.setattr(api, "_get_cached_rpc_client", _NotFoundAmendClient)
+    with pytest.raises(InputNotFoundError):
+        loadns("missing.json")
+
+
+def test_loadns_unsupported_not_amended(amend_sub):
+    """All suffixes are checked before any file is amended or read."""
+    with pytest.raises(StepUpError, match="unsupported"):
+        loadns("missing.json", "a.txt")
+    assert amend_sub.calls == []
+
+
 @pytest.mark.parametrize(
     ("command", "exe"),
     [

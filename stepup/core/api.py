@@ -1864,7 +1864,9 @@ def loadns(
         Such a file is executed with its parent directory as working directory,
         so a relative `Path` in it is interpreted relative to that parent directory.
     do_amend
-        If `True`, the current step is amended with the loaded files as input dependencies.
+        If `True`, the current step is amended with the files as input dependencies
+        before they are read,
+        so that the step is deferred until the files built by other steps are available.
 
     Returns
     -------
@@ -1876,11 +1878,19 @@ def loadns(
     StepUpError
         When a file in `paths_variables` does not have a `.json`, `.toml`, `.yaml`,
         `.yml`, or `.py` extension.
+        No file is amended or read in that case.
     """
     # Process arguments
     dir_out = Path.cwd() if dir_out is None else coerce_path(dir_out)
     with subs_env_vars() as subs_env:
         su_paths_variables = [subs_env(path_var) for path_var in paths_variables]
+    for path_var in su_paths_variables:
+        if path_var.suffix not in (".json", ".toml", ".yaml", ".yml", ".py"):
+            raise StepUpError(f"unsupported variable file format: {path_var}")
+    # A file that another step still has to build raises InputNotFoundError here,
+    # which defers the step instead of failing it on a missing file below.
+    if do_amend:
+        amend(inp=su_paths_variables)
 
     # Build a dictionary of variables
     variables = {}
@@ -1894,7 +1904,7 @@ def loadns(
         elif path_var.suffix in (".yaml", ".yml"):
             with open(path_var, encoding="utf-8") as fh:
                 variables.update(_import_yaml().safe_load(fh))
-        elif path_var.suffix == ".py":
+        else:
             dir_py = path_var.parent.normpath()
             fn_py = path_var.name
             with contextlib.chdir(dir_py):
@@ -1909,10 +1919,6 @@ def loadns(
                 if is_path_type(type(value)):
                     value = (dir_py / value).relpath(dir_out)
                 variables[name] = value
-        else:
-            raise StepUpError(f"unsupported variable file format: {path_var}")
-    if do_amend:
-        amend(inp=su_paths_variables)
 
     # Return as a namespace
     return SimpleNamespace(**variables)
