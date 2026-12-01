@@ -213,7 +213,7 @@ def static(*paths: StrPath | Iterable[StrPath] | NamedGlob) -> list[Path]:
     Notes
     -----
     Environment variables in `paths` are substituted immediately,
-    and the variables referenced are added to the calling step's `env_deps` list.
+    and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
     These substitutions are based on the state of `os.environ` in the calling script,
     at the time this function is called, not when the step is executed.
 
@@ -344,7 +344,7 @@ def glob(pattern: StrPath, **subs: str) -> NamedGlob:
     Notes
     -----
     Environment variables in `pattern` are substituted before matching,
-    and the variables referenced are added to the calling step's `env_deps` list.
+    and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
     These substitutions are based on the state of `os.environ` in the calling script,
     at the time this function is called, not when the step is executed.
 
@@ -511,7 +511,7 @@ def step(
     Notes
     -----
     Environment variables in `inp`, `out`, `vol`, and `workdir` are substituted immediately,
-    and the variables referenced are added to the calling step's `env_deps` list.
+    and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
     These substitutions are based on the state of `os.environ` in the calling script,
     at the time this function is called, not when the step is executed.
 
@@ -1378,7 +1378,7 @@ def shq(paths: StrPath | Iterable[StrPath]) -> str:
     in which a backslash escapes the next character.
 
     Environment variables in `paths` are substituted immediately,
-    and the variables referenced are added to the calling step's `env_deps` list.
+    and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
     These substitutions are based on the state of `os.environ` in the calling script,
     at the time this function is called, not when the step is executed.
 
