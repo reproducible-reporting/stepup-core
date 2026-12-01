@@ -413,7 +413,7 @@ def _get_wildcard_name(part: str, pattern: str) -> str:
     """
     name = part[3:-1]
     if len(name) == 0:
-        raise StepUpError(f"A named wildcard must have a name, got '${{*}}' in {pattern}")
+        raise StepUpError(f"A named wildcard must have a name, got '${{*}}' in {pattern}.")
     return name
 
 
@@ -443,7 +443,9 @@ def _convert_bracket_to_regex(part: str, pattern: str) -> str:
     try:
         compiled = re.compile(regex)
     except re.error as exc:
-        raise StepUpError(f"Invalid bracket wildcard {part} in {pattern}: {exc}") from exc
+        raise StepUpError(
+            f"A bracket wildcard must have valid ranges, got {part} in {pattern}."
+        ) from exc
     if compiled.fullmatch("/") is not None:
         # Only a range can include the separator, e.g. `[+-0]`.
         regex = f"(?!/){regex}"
@@ -482,7 +484,7 @@ def convert_nglob_to_regex(
         or if a wildcard cannot be converted.
     """
     if len(pattern) == 0:
-        raise StepUpError("Cannot convert an empty pattern to a regular expression.")
+        raise StepUpError("A glob pattern must not be empty.")
     if subs is None:
         subs = {}
     parts = []
@@ -526,7 +528,9 @@ def convert_nglob_to_regex(
                 regex = _convert_bracket_to_regex(part, pattern)
             elif part.startswith("${*") and part.endswith("}"):
                 if not allow_names:
-                    raise StepUpError(f"Named wildcards not allowed in {pattern}")
+                    raise StepUpError(
+                        f"A substituted pattern must not contain named wildcards, got {pattern}."
+                    )
                 name = _get_wildcard_name(part, pattern)
                 if name in encountered:
                     regex = rf"(?P={name})"

@@ -101,7 +101,7 @@ as a bug in the package.
 A step or a console script that reads a variable converts its value with
 [`convert_env_var()`][stepup.core.extapi.convert_env_var].
 It raises a [`ConfigError`][stepup.core.exceptions.ConfigError] that names the variable,
-e.g. `Invalid value of STEPUP_FANCY_VERBOSE: not a boolean: 'maybe'`,
+e.g. `Invalid value of STEPUP_FANCY_VERBOSE: must be a boolean, got 'maybe'`,
 which a console script reports without a traceback.
 Passing the validator of the registry as the converter
 makes the step accept the same values as `stepup config`.

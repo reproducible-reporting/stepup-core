@@ -398,7 +398,7 @@ def test_record_subprocess_no_director(monkeypatch):
 def test_record_subprocess_no_director_still_checks_streams(monkeypatch):
     """A stream of an unsupported type is rejected, even without a director to record to."""
     monkeypatch.setattr(api, "get_job_i", lambda: -1)
-    with pytest.raises(TypeError, match="`stream` must be str, bytes, or None"):
+    with pytest.raises(TypeError, match="`stream` must be str, bytes or None"):
         record_subprocess("echo hi", 0, stdout=42)
 
 
@@ -550,13 +550,13 @@ def test_run_subprocess_check_no_output_no_print(monkeypatch, capsys):
 
 def test_run_subprocess_stdin_bytes_text_true_raises():
     """Passing bytes stdin with text=True raises TypeError."""
-    with pytest.raises(TypeError, match="text=True"):
+    with pytest.raises(TypeError, match="when `text` is True"):
         run_subprocess(shlex.join([sys.executable, "-c", ""]), stdin=b"data", text=True)
 
 
 def test_run_subprocess_stdin_str_text_false_raises():
     """Passing str stdin with text=False raises TypeError."""
-    with pytest.raises(TypeError, match="text=False"):
+    with pytest.raises(TypeError, match="when `text` is False"):
         run_subprocess(shlex.join([sys.executable, "-c", ""]), stdin="data", text=False)
 
 
@@ -590,7 +590,7 @@ def test_stream_for_record_bytes():
 
 def test_stream_for_record_wrong_type():
     """_stream_for_record rejects a stream that is neither str, bytes nor None."""
-    with pytest.raises(TypeError, match="`stream` must be str, bytes, or None"):
+    with pytest.raises(TypeError, match="`stream` must be str, bytes or None"):
         _stream_for_record(42)
 
 

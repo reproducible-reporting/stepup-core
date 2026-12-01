@@ -28,12 +28,12 @@ def test_boolean_false(value):
 
 
 def test_boolean_invalid():
-    with pytest.raises(StepUpError, match=r"^not a boolean: 'maybe'$"):
+    with pytest.raises(StepUpError, match=r"^must be a boolean, got 'maybe'$"):
         boolean("maybe")
 
 
 def test_boolean_type():
-    with pytest.raises(TypeError, match="Got int"):
+    with pytest.raises(TypeError, match="must be a boolean or a string, got int"):
         boolean(1)
 
 
@@ -44,7 +44,7 @@ def test_positive_int(value, expected):
 
 @pytest.mark.parametrize(
     ("value", "message"),
-    [("0", "must be strictly positive: '0'"), ("abc", "not an integer: 'abc'")],
+    [("0", "must be strictly positive, got '0'"), ("abc", "must be an integer, got 'abc'")],
 )
 def test_positive_int_invalid(value, message):
     with pytest.raises(StepUpError, match=message):
@@ -58,7 +58,7 @@ def test_non_negative_int(value, expected):
 
 @pytest.mark.parametrize(
     ("value", "message"),
-    [("-1", "must not be negative: '-1'"), ("1.5", "not an integer: '1.5'")],
+    [("-1", "must not be negative, got '-1'"), ("1.5", "must be an integer, got '1.5'")],
 )
 def test_non_negative_int_invalid(value, message):
     with pytest.raises(StepUpError, match=message):
@@ -73,11 +73,11 @@ def test_non_negative_float(value, expected):
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("-0.5", "must not be negative: '-0.5'"),
-        ("abc", "not a number: 'abc'"),
-        ("", "not a number: ''"),
-        ("nan", "must be finite: 'nan'"),
-        ("inf", "must be finite: 'inf'"),
+        ("-0.5", "must not be negative, got '-0.5'"),
+        ("abc", "must be a number, got 'abc'"),
+        ("", "must be a number, got ''"),
+        ("nan", "must be finite, got 'nan'"),
+        ("inf", "must be finite, got 'inf'"),
     ],
 )
 def test_non_negative_float_invalid(value, message):
@@ -96,7 +96,7 @@ def test_positive_decimal(value, expected):
 
 @pytest.mark.parametrize(
     ("value", "message"),
-    [("-1.5", "must be strictly positive: '-1.5'"), ("abc", "not a number: 'abc'")],
+    [("-1.5", "must be strictly positive, got '-1.5'"), ("abc", "must be a number, got 'abc'")],
 )
 def test_positive_decimal_invalid(value, message):
     with pytest.raises(StepUpError, match=message):

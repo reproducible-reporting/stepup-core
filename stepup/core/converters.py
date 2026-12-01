@@ -74,8 +74,8 @@ def boolean(value: str | bool) -> bool:
             return True
         if value.lower() in ("no", "false", "f", "n", "0"):
             return False
-        raise StepUpError(f"not a boolean: {value!r}")
-    raise TypeError(f"Expected a boolean value or string. Got {type(value).__name__}")
+        raise StepUpError(f"must be a boolean, got {value!r}")
+    raise TypeError(f"`value` must be a boolean or a string, got {type(value).__name__}.")
 
 
 def positive_int(value: str | int) -> int:
@@ -104,9 +104,9 @@ def positive_int(value: str | int) -> int:
     try:
         number = int(value)
     except ValueError as exc:
-        raise StepUpError(f"not an integer: {value!r}") from exc
+        raise StepUpError(f"must be an integer, got {value!r}") from exc
     if number <= 0:
-        raise StepUpError(f"must be strictly positive: {value!r}")
+        raise StepUpError(f"must be strictly positive, got {value!r}")
     return number
 
 
@@ -136,9 +136,9 @@ def non_negative_int(value: str | int) -> int:
     try:
         number = int(value)
     except ValueError as exc:
-        raise StepUpError(f"not an integer: {value!r}") from exc
+        raise StepUpError(f"must be an integer, got {value!r}") from exc
     if number < 0:
-        raise StepUpError(f"must not be negative: {value!r}")
+        raise StepUpError(f"must not be negative, got {value!r}")
     return number
 
 
@@ -168,11 +168,11 @@ def non_negative_float(value: str | float) -> float:
     try:
         number = float(value)
     except ValueError as exc:
-        raise StepUpError(f"not a number: {value!r}") from exc
+        raise StepUpError(f"must be a number, got {value!r}") from exc
     if not math.isfinite(number):
-        raise StepUpError(f"must be finite: {value!r}")
+        raise StepUpError(f"must be finite, got {value!r}")
     if number < 0:
-        raise StepUpError(f"must not be negative: {value!r}")
+        raise StepUpError(f"must not be negative, got {value!r}")
     return number
 
 
@@ -207,7 +207,7 @@ def positive_decimal(value: str | float) -> Decimal:
     try:
         number = Decimal(str(value))
     except decimal.InvalidOperation as exc:
-        raise StepUpError(f"not a number: {value!r}") from exc
+        raise StepUpError(f"must be a number, got {value!r}") from exc
     if number <= 0:
-        raise StepUpError(f"must be strictly positive: {value!r}")
+        raise StepUpError(f"must be strictly positive, got {value!r}")
     return number

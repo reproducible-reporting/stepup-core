@@ -363,6 +363,12 @@ Where one of its subclasses fits better, e.g. `PathError` for a path, raise that
 A `StepUpError` is a [`UsageError`][stepup.core.exceptions.UsageError],
 which StepUp reports as a short message without a traceback,
 because the user can fix it in `plan.py`.
+
+The message names the argument in backticks, says what it must be,
+and ends with the value that was given,
+e.g. "`duration` must be a finite non-negative number, got -1.0."
+A function that does not know the name of the argument puts a short description in its place,
+e.g. "A glob pattern must not be empty."
 A `TypeError` would get a full traceback, which StepUp keeps for bugs in StepUp itself.
 
 Check the type of an argument only where the function has to tell types apart,

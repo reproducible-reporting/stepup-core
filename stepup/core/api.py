@@ -269,7 +269,7 @@ def static(*paths: StrPath | Iterable[StrPath] | NamedGlob) -> list[Path]:
     # Literal arguments must exist;
     # a match is guaranteed to exist by the scan that produced it,
     # so it is only classified, never checked.
-    su_lit_files, su_lit_dirs = _check_inp_paths(su_lit_paths)
+    su_lit_files, su_lit_dirs = _check_inp_paths(su_lit_paths, "paths")
     su_match_files = []
     su_match_dirs = []
     for su_path in su_match_paths:
@@ -556,13 +556,14 @@ def step(
         overlap = env_deps & set(env_overrides)
         if overlap:
             raise StepUpError(
-                "Variable(s) cannot be both an `env` dependency and an `env_overrides` value: "
-                + ", ".join(sorted(overlap))
+                "`env` and `env_overrides` must not share a variable, "
+                f"got {', '.join(sorted(overlap))}."
             )
         reserved = set(env_overrides) & RESERVED_ENV_VARS
         if reserved:
             raise StepUpError(
-                "Variable(s) set by StepUp cannot be overridden: " + ", ".join(sorted(reserved))
+                "`env_overrides` must not override a variable set by StepUp, "
+                f"got {', '.join(sorted(reserved))}."
             )
 
     with subs_env_vars() as subs_env:
@@ -578,9 +579,9 @@ def step(
     if len(command.strip()) == 0:
         raise StepUpError(f"`command` must not be empty, got {command!r}.")
 
-    _check_no_directories(su_inp_paths, su_workdir)
-    _check_no_directories(su_out_paths, su_workdir)
-    _check_no_directories(su_vol_paths, su_workdir)
+    _check_no_directories(su_inp_paths, "inp", su_workdir)
+    _check_no_directories(su_out_paths, "out", su_workdir)
+    _check_no_directories(su_vol_paths, "vol", su_workdir)
     tr_inp_paths = [translate(inp_path, su_workdir) for inp_path in su_inp_paths]
     tr_out_paths = [translate(out_path, su_workdir) for out_path in su_out_paths]
     tr_vol_paths = [translate(vol_path, su_workdir) for vol_path in su_vol_paths]
@@ -758,9 +759,10 @@ def call(
     if su_args_file is None:
         unstructured = json_converter.unstructure(forwarded)
         json_str = json.dumps(unstructured)
-        if len(json_str.encode()) > 128 * 1024:
+        size = len(json_str.encode())
+        if size > 128 * 1024:
             raise StepUpError(
-                "The serialized call arguments exceed 128 KiB. "
+                f"The forwarded arguments must not exceed 128 KiB as JSON, got {size} bytes. "
                 "Pass `args_file` to use a file instead."
             )
         command = f"{shlex.quote(executable)} {function} {shlex.quote(json_str)}"
@@ -1187,9 +1189,9 @@ def amend(
         su_vol_paths = {subs_env(vol_path) for vol_path in vol_paths}
     # The checks use the substituted paths, not the translated ones below,
     # because they look at the file system relative to the current working directory.
-    _check_no_directories(su_inp_paths)
-    _check_no_directories(su_out_paths)
-    _check_no_directories(su_vol_paths)
+    _check_no_directories(su_inp_paths, "inp")
+    _check_no_directories(su_out_paths, "out")
+    _check_no_directories(su_vol_paths, "vol")
     tr_inp_paths = {translate(inp_path) for inp_path in su_inp_paths}
     tr_out_paths = {translate(out_path) for out_path in su_out_paths}
     tr_vol_paths = {translate(vol_path) for vol_path in su_vol_paths}
@@ -1216,7 +1218,7 @@ def amend(
             raise InputNotFoundError("Dynamic inputs are not available yet.")
         # Double-check that all inputs are indeed present.
         # Only the existence check matters here: the directories were already rejected above.
-        _check_inp_paths(su_inp_paths)
+        _check_inp_paths(su_inp_paths, "inp")
 
     # The trackers get the complete arguments, also what was amended before.
     for tracker in (_AMEND_HISTORY, *_AMEND_TRACKERS):
@@ -2087,24 +2089,22 @@ def render_jinja(
         )
     path_template = args[0]
     if not isinstance(path_template, (str, os.PathLike)):
-        raise StepUpError(f"The template argument must be a path, got {path_template!r}.")
+        raise StepUpError(f"`template` must be a path, got {path_template!r}.")
     dest = args[-1]
     if not isinstance(dest, (str, os.PathLike)):
-        raise StepUpError(f"The destination argument must be a path, got {dest!r}.")
+        raise StepUpError(f"`dest` must be a path, got {dest!r}.")
     variables = {}
     paths_variables = []
     for arg in args[1:-1]:
         if isinstance(arg, dict):
             for key in arg:
                 if not isinstance(key, str):
-                    raise StepUpError(
-                        f"The keys of a variables dictionary must be strings, got {key!r}."
-                    )
+                    raise StepUpError(f"The keys of `variables` must be strings, got {key!r}.")
             variables.update(arg)
         elif isinstance(arg, (str, os.PathLike)):
             paths_variables.append(arg)
         else:
-            raise StepUpError(f"A variables argument must be a path or a dictionary, got {arg!r}.")
+            raise StepUpError(f"`variables` must be paths or dictionaries, got {arg!r}.")
 
     # Parse other arguments.
     if mode not in RENDER_JINJA_MODES:
@@ -2125,12 +2125,14 @@ def render_jinja(
     if mode != DEFAULT_RENDER_JINJA_MODE:
         parts.append(f"--mode={mode}")
     if len(variables) > 0:
-        try:
-            variables_json = json.dumps(variables)
-        except (TypeError, ValueError) as exc:
-            raise StepUpError(
-                f"The values of a variables dictionary must be JSON-serializable: {exc}"
-            ) from exc
+        for value in variables.values():
+            try:
+                json.dumps(value)
+            except (TypeError, ValueError) as exc:
+                raise StepUpError(
+                    f"The values of `variables` must be serializable to JSON, got {value!r}."
+                ) from exc
+        variables_json = json.dumps(variables)
         parts.append(f"--json={shlex.quote(variables_json)}")
     return step(
         " ".join(parts),
@@ -2147,7 +2149,7 @@ def render_jinja(
 #
 
 
-def _check_inp_paths(inp_paths: Iterable[Path]) -> tuple[list[Path], list[Path]]:
+def _check_inp_paths(inp_paths: Iterable[Path], name: str) -> tuple[list[Path], list[Path]]:
     """Check that the input paths exist, splitting files from directories.
 
     A directory is reported as such, never rejected.
@@ -2159,6 +2161,8 @@ def _check_inp_paths(inp_paths: Iterable[Path]) -> tuple[list[Path], list[Path]]
     ----------
     inp_paths
         The input paths to check, relative to the current working directory.
+    name
+        The name of the argument that holds `inp_paths`, used in the error message.
 
     Returns
     -------
@@ -2174,7 +2178,7 @@ def _check_inp_paths(inp_paths: Iterable[Path]) -> tuple[list[Path], list[Path]]
     dir_paths = []
     for inp_path in inp_paths:
         if not inp_path.exists():
-            raise PathError(f"Path does not exist: {inp_path}")
+            raise PathError(f"`{name}` must refer to existing paths, got {inp_path}.")
         (dir_paths if inp_path.is_dir() else file_paths).append(inp_path)
     return file_paths, dir_paths
 
@@ -2228,7 +2232,7 @@ def _is_glob_pattern(su_arg: Path) -> bool:
         return False
     if has_trailing_recursive_wildcard(su_arg):
         raise PathError(
-            f"static() does not support a trailing recursive ** wildcard: {su_arg}. "
+            f"`paths` must not end with a recursive ** wildcard, got {su_arg}. "
             "Declare the directory as a static tree instead, e.g. static('src/'), "
             "which covers everything below it. "
             "Use glob() when you need the list of matching files."
@@ -2236,7 +2240,7 @@ def _is_glob_pattern(su_arg: Path) -> bool:
     return True
 
 
-def _check_no_directories(paths: Iterable[Path], workdir: StrPath = "."):
+def _check_no_directories(paths: Iterable[Path], name: str, workdir: StrPath = "."):
     """Check that the paths are not directories.
 
     A path is rejected both when it is spelled as a directory (trailing separator)
@@ -2248,6 +2252,8 @@ def _check_no_directories(paths: Iterable[Path], workdir: StrPath = "."):
     ----------
     paths
         The paths to check.
+    name
+        The name of the argument that holds `paths`, used in the error message.
     workdir
         The working directory that relative `paths` are interpreted in,
         itself relative to the current working directory.
@@ -2260,7 +2266,7 @@ def _check_no_directories(paths: Iterable[Path], workdir: StrPath = "."):
     workdir = coerce_path(workdir)
     for path in paths:
         if path.endswith("/") or (workdir / path).is_dir():
-            raise PathError(f"Directories are not allowed: {path}")
+            raise PathError(f"`{name}` must not contain a directory, got {path}.")
 
 
 # The parameter names a command callable may declare.
@@ -2325,13 +2331,13 @@ def _resolve_command(
     for name, parameter in parameters.items():
         if parameter.kind not in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY):
             raise StepUpError(
-                "A command callable must declare its parameters by name: "
-                f"*args, **kwargs and positional-only parameters are not supported ({name})."
+                "A command callable must declare its parameters by name, "
+                f"got the {parameter.kind.description} parameter {name!r}."
             )
         if name not in available:
             raise StepUpError(
-                f"A command callable cannot declare a parameter {name!r}. "
-                f"Supported parameters: {', '.join(_COMMAND_PARAM_NAMES)}."
+                "A command callable must only declare the parameters "
+                f"{', '.join(_COMMAND_PARAM_NAMES)}, got {name!r}."
             )
         kwargs[name] = available[name]
     return _command_text(command(**kwargs))
@@ -2437,7 +2443,7 @@ def _prepare_run_command(
         parts = shlex.split(remaining)
     except ValueError as exc:
         raise StepUpError(
-            f"Cannot parse `command` to detect the executable: {command!r} ({exc})"
+            f"`command` must be valid POSIX shell syntax, got {command!r} ({exc})."
         ) from exc
     exe = None
     first = parts[0] if len(parts) > 0 else ""

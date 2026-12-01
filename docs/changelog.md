@@ -125,9 +125,9 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   come before `need`, `optional` or `planning`,
   and `step_info` of `script()` comes after `workdir`.
   Calls in a `plan.py` are not affected, and existing steps do not run again.
-- The message of `boolean()` in `stepup.core.converters` for an invalid value
-  is `not a boolean: 'maybe'`, in the form of the other converters.
-  It appears in the output of `stepup config` for an invalid boolean variable.
+- The converters in `stepup.core.converters` describe an invalid value
+  as e.g. `must be a boolean, got 'maybe'`,
+  to which `stepup config` and `convert_env_var()` prepend the name of the variable.
 - **Breaking:** The argument `declare` of `is_offline()` is renamed to `do_amend`,
   the name that `loadns()` and `dumpns()` use for an argument that amends the current step.
 - `loadns()`, `dumpns()` and `call()` raise a `PathError` for a file with an unsupported extension,

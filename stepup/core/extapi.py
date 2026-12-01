@@ -366,7 +366,7 @@ def _stream_for_record(stream: str | bytes | None) -> str:
     if isinstance(stream, bytes):
         digest = hashlib.sha256(stream).hexdigest()[:16]
         return f"<{len(stream)} bytes of binary data, sha256={digest}>"
-    raise TypeError(f"`stream` must be str, bytes, or None, not {type(stream).__name__}")
+    raise TypeError(f"`stream` must be str, bytes or None, got {type(stream).__name__}.")
 
 
 def record_subprocess(
@@ -465,13 +465,13 @@ def _resolve_text_mode(stdin: str | bytes | None, text: bool | None) -> bool:
         return True if text is None else text
     if isinstance(stdin, str):
         if text is False:
-            raise TypeError("`stdin` must be bytes when `text=False`")
+            raise TypeError("`stdin` must be bytes when `text` is False, got str.")
         return True
     if isinstance(stdin, bytes):
         if text is True:
-            raise TypeError("`stdin` must be str when `text=True`")
+            raise TypeError("`stdin` must be str when `text` is True, got bytes.")
         return False
-    raise TypeError("`stdin` must be str, bytes, or None")
+    raise TypeError(f"`stdin` must be str, bytes or None, got {type(stdin).__name__}.")
 
 
 def run_subprocess(

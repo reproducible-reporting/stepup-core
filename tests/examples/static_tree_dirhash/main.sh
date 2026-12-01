@@ -17,7 +17,7 @@ set +e; wait $PID; RETURNCODE=$?; set -e
 [[ "${RETURNCODE}" -eq $((RETURN_CODE_FAILED | RETURN_CODE_DRAINED)) ]] || exit 1
 
 # The error must point at the offending call in plan.py.
-grep -q "Directories are not allowed: foo/bar" .stepup/fail.log
+grep -q "\`inp\` must not contain a directory, got foo/bar." .stepup/fail.log
 grep -q 'run("echo foo/bar", inp="foo/bar")' .stepup/fail.log
 
 # Check files that are expected to be present and/or missing.
@@ -41,7 +41,7 @@ set +e; wait $PID; RETURNCODE=$?; set -e
 [[ "${RETURNCODE}" -eq $((RETURN_CODE_FAILED | RETURN_CODE_DRAINED)) ]] || exit 1
 
 # The error must point at the offending call in plan.py.
-grep -q "Directories are not allowed: foo/bar" .stepup/fail.log
+grep -q "\`inp\` must not contain a directory, got foo/bar." .stepup/fail.log
 grep -q 'run("echo foo/bar", inp="foo/bar")' .stepup/fail.log
 
 # Check files that are expected to be present and/or missing.

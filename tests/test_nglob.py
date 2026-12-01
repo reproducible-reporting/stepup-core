@@ -103,12 +103,14 @@ def test_empty_wildcard_name(call):
 
 
 def test_empty_pattern_to_regex():
-    with pytest.raises(StepUpError, match="empty pattern"):
+    with pytest.raises(StepUpError, match="must not be empty"):
         convert_nglob_to_regex("")
 
 
 def test_invalid_bracket_range_to_regex():
-    with pytest.raises(StepUpError, match=r"Invalid bracket wildcard \[z-a\] in x\[z-a\]\.txt"):
+    with pytest.raises(
+        StepUpError, match=r"must have valid ranges, got \[z-a\] in x\[z-a\]\.txt\."
+    ):
         convert_nglob_to_regex("x[z-a].txt")
 
 
@@ -258,7 +260,7 @@ def test_named_glob_match_single_multiple():
 
 
 def test_named_glob_names_not_allowed():
-    with pytest.raises(StepUpError, match="Named wildcards not allowed"):
+    with pytest.raises(StepUpError, match="must not contain named wildcards"):
         convert_nglob_to_regex("${*a}", allow_names=False)
 
 
@@ -826,7 +828,7 @@ def test_nglob_to_sqlite_glob_superset(seed: int):
                         if not recursive:
                             assert variant.removesuffix("/").count("/") == nsep, (pattern, variant)
     # A literal `[` can form a bracket wildcard with an invalid range, e.g. `[a-.]`.
-    assert all(error.startswith("Invalid bracket wildcard") for error in errors)
+    assert all(error.startswith("A bracket wildcard must have valid ranges") for error in errors)
     # Make sure the test is not vacuous.
     assert nmatch > 3000
 

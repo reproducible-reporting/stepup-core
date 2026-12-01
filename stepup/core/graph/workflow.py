@@ -2306,14 +2306,15 @@ class Workflow(Trellis):
         _raise_if_dir_inputs(inp_paths)
         if env_overrides is not None and not set(env_deps).isdisjoint(env_overrides):
             raise GraphError(
-                "Variable(s) cannot be both an `env` dependency and an `env_overrides` value: "
-                + ", ".join(sorted(set(env_deps) & set(env_overrides)))
+                "`env` and `env_overrides` must not share a variable, "
+                f"got {', '.join(sorted(set(env_deps) & set(env_overrides)))}."
             )
         if env_overrides is not None:
             reserved = set(env_overrides) & RESERVED_ENV_VARS
             if reserved:
                 raise GraphError(
-                    "Variable(s) set by StepUp cannot be overridden: " + ", ".join(sorted(reserved))
+                    "`env_overrides` must not override a variable set by StepUp, "
+                    f"got {', '.join(sorted(reserved))}."
                 )
         # Check overlap before the recycle short-circuit below,
         # so it applies uniformly to a fresh definition and a re-definition.

@@ -342,21 +342,19 @@ def test_prepare_run_command_shell_env_assignment_with_slash_value(command, exe)
 def test_prepare_run_command_unbalanced_quotes(shell):
     # Regression test: unparsable shell-quoting must raise a clear ValueError,
     # not propagate a bare shlex exception or silently fall back to whitespace-splitting.
-    with pytest.raises(ValueError, match="Cannot parse `command` to detect the executable"):
+    with pytest.raises(ValueError, match="`command` must be valid POSIX shell syntax"):
         _prepare_run_command(
             './script.py --title="Unbalanced', shell=shell, need_relative_exe=False
         )
 
 
 def test_step_env_overrides_overlap_with_env():
-    with pytest.raises(
-        ValueError, match="cannot be both an `env` dependency and an `env_overrides`"
-    ):
+    with pytest.raises(ValueError, match="`env` and `env_overrides` must not share a variable"):
         step("./script.py", env=["FOO"], env_overrides={"FOO": "bar"})
 
 
 def test_step_env_overrides_reserved_name():
-    with pytest.raises(ValueError, match="set by StepUp cannot be overridden"):
+    with pytest.raises(ValueError, match="must not override a variable set by StepUp"):
         step("./script.py", env_overrides={"STEPUP_JOB_I": "1"})
 
 
@@ -437,9 +435,9 @@ def test_render_jinja_forwards_duration(captured_step_kwargs):
 @pytest.mark.parametrize(
     ("args", "match"),
     [
-        ((1, {"a": 1}, "out.txt"), "template argument"),
-        (("doc.tex", {"a": 1}, 1), "destination argument"),
-        (("doc.tex", 1, "out.txt"), "variables argument must be"),
+        ((1, {"a": 1}, "out.txt"), "`template` must be a path"),
+        (("doc.tex", {"a": 1}, 1), "`dest` must be a path"),
+        (("doc.tex", 1, "out.txt"), "`variables` must be paths or dictionaries"),
     ],
 )
 def test_render_jinja_wrong_type(args, match):
@@ -450,8 +448,8 @@ def test_render_jinja_wrong_type(args, match):
 @pytest.mark.parametrize(
     ("variables", "match"),
     [
-        ({1: 2}, "keys of a variables dictionary must be strings, got 1"),
-        ({"x": object()}, "values of a variables dictionary must be JSON-serializable"),
+        ({1: 2}, "keys of `variables` must be strings, got 1"),
+        ({"x": object()}, "values of `variables` must be serializable to JSON, got <object"),
     ],
 )
 def test_render_jinja_invalid_variables(captured_step_kwargs, variables, match):
@@ -875,23 +873,23 @@ def test_check_inp_paths_splits_files_and_dirs(path_tmp):
     path_foo.write_text("content", encoding="utf-8")
     path_sub = path_tmp / "sub"
     path_sub.mkdir()
-    file_paths, dir_paths = api._check_inp_paths([path_foo, path_sub])
+    file_paths, dir_paths = api._check_inp_paths([path_foo, path_sub], "inp")
     assert file_paths == [path_foo]
     assert dir_paths == [path_sub]
 
 
 def test_check_inp_paths_missing(path_tmp):
     path_missing = path_tmp / "missing.txt"
-    with pytest.raises(PathError, match="Path does not exist"):
-        api._check_inp_paths([path_missing])
+    with pytest.raises(PathError, match=r"^`inp` must refer to existing paths, got "):
+        api._check_inp_paths([path_missing], "inp")
 
 
 def test_check_no_directories_rejects_dir(path_tmp):
     """Directories are rejected by `_check_no_directories()`, not by `_check_inp_paths()`."""
-    with pytest.raises(PathError, match="Directories are not allowed"):
-        api._check_no_directories([path_tmp])
-    with pytest.raises(PathError, match="Directories are not allowed"):
-        api._check_no_directories([Path("sub/")])
+    with pytest.raises(PathError, match=r"^`inp` must not contain a directory, got "):
+        api._check_no_directories([path_tmp], "inp")
+    with pytest.raises(PathError, match=r"^`out` must not contain a directory, got sub/\.$"):
+        api._check_no_directories([Path("sub/")], "out")
 
 
 @attrs.define
@@ -1472,7 +1470,7 @@ def test_subs_env_vars_normalizes_interior():
 
 def test_step_rejects_dir_inp_spelled_with_trailing_slash():
     """A directory input is rejected on its spelling, also when it does not exist yet."""
-    with pytest.raises(PathError, match="Directories are not allowed"):
+    with pytest.raises(PathError, match=r"^`inp` must not contain a directory, got missing/\.$"):
         step("cat missing/", inp="missing/")
 
 
@@ -1539,9 +1537,7 @@ def test_step_env_sorted_and_deduplicated(define_step_client):
 
 
 def test_step_recheck_env_overrides_overlap():
-    with pytest.raises(
-        StepUpError, match="cannot be both an `env` dependency and an `env_overrides`"
-    ):
+    with pytest.raises(StepUpError, match="`env` and `env_overrides` must not share a variable"):
         step("./script.py", recheck=True, env_overrides={"STEPUP_STARTUP_I": "1"})
 
 
