@@ -670,10 +670,13 @@ def call(
     inp
         Files declared as inputs to this step. Normalized to `list[str]`.
         Also forwarded to the function as `inp`.
+    env, recheck
+        See [`step()`][stepup.core.api.step] for more information.
+        They are not forwarded to the function.
     out
         Files declared as outputs of this step. Normalized to `list[str]`.
         Also forwarded to the function as `out`.
-    env, recheck, vol, workdir, resources, duration
+    vol, workdir
         See [`step()`][stepup.core.api.step] for more information.
         They are not forwarded to the function.
     args_file
@@ -683,13 +686,15 @@ def call(
         and passed via `--inp=<args_file>`;
         when absent, a JSON string is embedded directly in the command.
     optional
-        When `True`, the step only runs if its outputs are (indirectly) needed
-        by a non-optional step (`Need.OPTIONAL`).
+        When `True`, the step is only executed when needed by other steps.
         Mutually exclusive with `planning`.
     planning
         When `True`, the step is scheduled as a planner (`Need.PLAN`).
         Use this when the called function registers further steps.
         Mutually exclusive with `optional`.
+    resources, duration
+        See [`step()`][stepup.core.api.step] for more information.
+        They are not forwarded to the function.
     **kwargs
         Additional keyword arguments forwarded to the function.
         Must be serializable to JSON by the `cattrs` JSON converter.
@@ -697,7 +702,7 @@ def call(
     Returns
     -------
     step_info
-        Holds relevant information of the registered step.
+        Holds relevant information of the step, useful for defining follow-up steps.
 
     Raises
     ------
@@ -1629,13 +1634,12 @@ def copy(
     Parameters
     ----------
     src
-        This must be a file. Environment variables are substituted.
+        The file to copy.
     dst
-        This can be a file or a directory. Environment variables are substituted.
-        If `dst` denotes a directory, it must have a trailing slash
-        and `src` will be copied inside it with its original name.
-        Note that the trailing slash is not supported by `pathlib.Path`.
-        It is recommended to use a string or `path.Path` for `dst` in this case.
+        Output destination: a directory with a trailing slash, or a file.
+        When `dst` is a directory, the copy has the name of `src`.
+        A `pathlib.Path` drops the trailing slash,
+        so pass a directory as a `str` or a `path.Path`.
     optional, resources, duration
         See [`step()`][stepup.core.api.step] for more information.
 
@@ -1651,7 +1655,7 @@ def copy(
 
     Notes
     -----
-    Environment variables in `src` and `dst` are substituted immediately,
+    Environment variables in all path arguments are substituted immediately,
     and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
     These substitutions are based on the state of `os.environ` in the calling script,
     at the time this function is called, not when the step is executed.
