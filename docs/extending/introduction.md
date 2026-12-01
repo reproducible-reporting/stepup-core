@@ -16,10 +16,7 @@ through extension packages that live outside the core.
 An extension is a regular Python package
 that implements the desired features and registers them with StepUp Core,
 optionally reusing the shared `stepup` namespace.
-Two such extensions exist today:
-
-- [StepUp RepRep](https://reproducible-reporting.github.io/stepup-reprep/)
-- [StepUp Queue](https://reproducible-reporting.github.io/stepup-queue/)
+The extensions listed on the [home page](../index.md) are built in this way.
 
 This section explains how to write your own extension.
 A package can implement three types of components:

@@ -1820,19 +1820,21 @@ def script(
     executable = _keep_affixes(executable, Path.normpath)
 
     # Start building the command and the step inputs.
-    command = format_local_executable(executable) + " plan"
+    parts = [format_local_executable(executable), "plan"]
     out = coerce_paths(out)
     if step_info is not None:
         step_info = coerce_path(step_info)
-        command += " --step-info=" + shlex.quote(step_info)
+        # Not `shq()`, which would substitute variables relative to the current directory,
+        # whereas `step_info` is relative to `workdir`.
+        parts.append(f"--step-info={shlex.quote(step_info)}")
         out.append(step_info)
     if optional:
-        command += " --optional"
+        parts.append("--optional")
     inp = coerce_paths(inp)
     inp.append(executable)
     # Note that we do not use `run()` here because we need to set `need=Need.PLAN`.
     return step(
-        command,
+        " ".join(parts),
         inp=inp,
         env=env,
         recheck=recheck,
@@ -2077,13 +2079,13 @@ def render_jinja(
     paths_inp = [su_path_template, *su_paths_variables]
 
     # Create the command
-    words = ["sc-render-jinja", shq(paths_inp), shq(path_out)]
+    parts = ["sc-render-jinja", shq(paths_inp), shq(path_out)]
     if mode != "auto":
-        words.append(f"--mode={mode}")
+        parts.append(f"--mode={mode}")
     if len(variables) > 0:
-        words.append("--json=" + shlex.quote(json.dumps(variables)))
+        parts.append(f"--json={shlex.quote(json.dumps(variables))}")
     return step(
-        " ".join(words),
+        " ".join(parts),
         inp=paths_inp,
         out=path_out,
         need=Need.OPTIONAL if optional else Need.DEFAULT,

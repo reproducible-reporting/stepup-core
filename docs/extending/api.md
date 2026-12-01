@@ -237,6 +237,61 @@ Two cases keep their `TypeError`:
 - A helper that only extension code calls, such as `run_subprocess()`,
   because a wrong type passed to it is a bug in the extension and not in `plan.py`.
 
+## Building the Command
+
+An API function builds the command of its step as a list `parts`,
+with one element for each argument of the command,
+and joins it with spaces in the call of `run()` or `step()`:
+
+```python
+import shlex
+
+from stepup.core.api import run, shq, subs_env_vars
+from stepup.core.path import StrPath, check_suffix, make_path_out
+from stepup.core.stepinfo import StepInfo
+
+
+def render_svg(
+    path_svg: StrPath,
+    dest: StrPath | None = None,
+    *,
+    dpi: int = 96,
+    title: str | None = None,
+) -> StepInfo:
+    with subs_env_vars() as subs_env:
+        su_path_svg = subs_env(path_svg)
+        su_dest = subs_env(dest)
+    check_suffix(su_path_svg, ".svg", "path_svg")
+    path_out = make_path_out(su_path_svg, su_dest, ".png")
+    parts = ["my-render-svg", shq(su_path_svg), shq(path_out)]
+    if dpi != 96:
+        parts.append(f"--dpi={dpi}")
+    if title is not None:
+        parts.append(f"--title={shlex.quote(title)}")
+    return run(" ".join(parts), inp=su_path_svg, out=path_out)
+```
+
+The command follows these rules:
+
+- **The program comes first**, followed by the positional arguments
+  and then by the options, both in the order of the signature.
+- **An option is written as `--option=value`**, and only when its value differs from the default.
+  An option added in a later release then leaves the commands of existing steps unchanged,
+  so that these steps do not run again.
+  An option that takes several values is written with spaces, e.g. `--css a.css b.css`,
+  and is still a single element of `parts`.
+- **Paths are quoted with [`shq()`][stepup.core.api.shq]**,
+  which also accepts a list of paths.
+  Other strings are quoted with `shlex.quote()`.
+  A number and a value that was checked against a fixed set of names need no quotes.
+
+The local variables have the same names in every package, so that the API functions read alike.
+An argument after the substitution of the environment variables is `su_` followed by its name,
+the result of `make_path_out()` is `path_out`,
+and a list for the `inp` or `out` argument of `run()` is `paths_inp` or `paths_out`.
+These names are only for local variables,
+see [Names of Path Arguments](#names-of-path-arguments) for the arguments themselves.
+
 ## Command Dispatch
 
 When a step executes, StepUp's executor automatically selects how to run the command.
