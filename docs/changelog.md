@@ -271,6 +271,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   when more than about 500 glob patterns are registered.
   The regexes of the patterns were recompiled on every declaration,
   because there were more of them than the cache of Python's `re` module can hold.
+- Registering a glob pattern is about ten times faster when many outputs are declared,
+  because SQLite prefilters the outputs that the pattern could match.
 
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
 

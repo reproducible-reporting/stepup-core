@@ -73,6 +73,7 @@ __all__ = (
     "NamedGlobMatch",
     "convert_nglob_to_glob",
     "convert_nglob_to_regex",
+    "convert_nglob_to_sqlite_glob",
     "glob_base_dir",
     "has_anonymous_wildcards",
     "has_any_wildcards",
@@ -97,6 +98,7 @@ RE_WILD_PARTS = [
 
 RE_ANY_WILD = re.compile("(" + "|".join(RE_WILD_PARTS) + ")")
 RE_TRAILING_RECURSIVE_WILD = re.compile("(" + "|".join(RE_TRAILING_RECURSIVE_WILD_PARTS) + ")")
+RE_SQLITE_GLOB_SPECIAL = re.compile(r"([*?[])")
 
 
 @attrs.define
@@ -590,6 +592,39 @@ def convert_nglob_to_glob(pattern: str, subs: dict[str, str] | None = None) -> s
         else:
             texts.append(part)
     return "".join(texts)
+
+
+def convert_nglob_to_sqlite_glob(pattern: str) -> str:
+    """Convert a named glob pattern to a pattern for the `GLOB` operator of SQLite.
+
+    Parameters
+    ----------
+    pattern
+        A string with named wildcards.
+
+    Returns
+    -------
+    sqlite_glob
+        A pattern for SQLite's `GLOB` operator that matches every path
+        matched by `convert_nglob_to_regex(pattern, subs)`, for any `subs`.
+        It may match more paths, so it can only serve as a prefilter for the exact regex.
+        Every wildcard that may match several characters becomes `*`,
+        which in SQLite also matches the separator,
+        and every single-character wildcard becomes `?`.
+    """
+    parts = []
+    for i, part in enumerate(RE_ANY_WILD.split(pattern)):
+        if i % 2 == 0:
+            # Literal text: make the characters with a special meaning in SQLite literal.
+            if len(part) > 0:
+                parts.append(RE_SQLITE_GLOB_SPECIAL.sub(r"[\1]", part))
+        elif part == "?" or part.startswith("["):
+            # A bracket is not copied, because SQLite writes its negation as `[^...]`.
+            parts.append("?")
+        elif len(parts) == 0 or parts[-1] != "*":
+            # `*`, `**`, `**/` (including its own separator) and named wildcards.
+            parts.append("*")
+    return "".join(parts)
 
 
 def glob_base_dir(pattern: str) -> str:

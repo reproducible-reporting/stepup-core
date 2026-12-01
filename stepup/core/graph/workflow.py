@@ -30,7 +30,13 @@ from ..enums import (
 )
 from ..exceptions import ConsistencyError, GraphError
 from ..hash import FileHash, fmt_short_digest
-from ..nglob import NamedGlob, convert_nglob_to_regex, glob_base_dir, has_any_wildcards
+from ..nglob import (
+    NamedGlob,
+    convert_nglob_to_regex,
+    convert_nglob_to_sqlite_glob,
+    glob_base_dir,
+    has_any_wildcards,
+)
 from ..path import Path, dir_range_upper, parent_dir
 from ..utils import is_debug
 from .file import REGULAR_OUTPUT_WHERE, File
@@ -2614,18 +2620,21 @@ class Workflow(Trellis):
             | FILE_STATES_BY_ROLE[FileRole.VOLATILE]
         )
         # An attached node always has a creator, so the LEFT JOIN is only defensive.
+        # SQLite's GLOB is a cheap prefilter, which may let through more paths than the regex.
         sql = (
             "SELECT node.label, creator.label FROM node "
             "JOIN file ON file.node = node.i "
             "LEFT JOIN node AS creator ON creator.i = node.creator "
             "WHERE node.kind = 'file' AND NOT node.detached "
-            f"AND file.state IN ({states}) "
+            f"AND file.state IN ({states}) AND node.label GLOB ? "
         )
-        args = ()
+        args = (convert_nglob_to_sqlite_glob(ng.pattern),)
+        # The range on the base directory guarantees the use of the index node_kind_label,
+        # whereas SQLite's optimization of GLOB depends on the bound pattern.
         base_dir = glob_base_dir(ng.pattern)
         if base_dir != ".":
             sql += "AND node.label >= ? AND node.label < ? "
-            args = (base_dir + "/", dir_range_upper(base_dir + "/"))
+            args += (base_dir + "/", dir_range_upper(base_dir + "/"))
         for path, creator_label in self.db.execute(sql + "ORDER BY node.label", args):
             if regex.fullmatch(path):
                 raise GraphError(_glob_product_message(ng.pattern, step.label, path, creator_label))

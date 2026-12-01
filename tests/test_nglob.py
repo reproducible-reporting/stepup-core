@@ -4,6 +4,7 @@
 
 import contextlib
 import re
+import sqlite3
 from collections.abc import Collection
 
 import pytest
@@ -15,6 +16,7 @@ from stepup.core.nglob import (
     NamedGlobMatch,
     convert_nglob_to_glob,
     convert_nglob_to_regex,
+    convert_nglob_to_sqlite_glob,
     glob_base_dir,
     has_anonymous_wildcards,
     has_any_wildcards,
@@ -394,6 +396,88 @@ def test_nglob_to_regex(pattern, regex):
 )
 def test_nglob_to_regex_subs(pattern, subs, regex):
     assert convert_nglob_to_regex(pattern, subs) == regex
+
+
+@pytest.mark.parametrize(
+    ("pattern", "sqlite_glob"),
+    [
+        ("data.txt", "data.txt"),
+        ("**/*.py", "*.py"),
+        ("src/**/x.py", "src/*x.py"),
+        ("src/**", "src/*"),
+        ("src/**/", "src/*"),
+        ("**", "*"),
+        ("data/${*name}.txt", "data/*.txt"),
+        ("${*a}${*b}-${*a}/*", "*-*/*"),
+        ("data/*${*name}**/*.txt", "data/*/*.txt"),
+        ("ch[abc]/[!abc].md", "ch?/?.md"),
+        ("ch??.md", "ch??.md"),
+        ("odd[name/x*.txt", "odd[[]name/x*.txt"),
+        ("odd]name/x.txt", "odd]name/x.txt"),
+    ],
+)
+def test_nglob_to_sqlite_glob(pattern, sqlite_glob):
+    assert convert_nglob_to_sqlite_glob(pattern) == sqlite_glob
+
+
+SUPERSET_PATTERNS = [
+    ("*", {}),
+    ("*.txt", {}),
+    ("sub/*", {}),
+    ("sub/*/", {}),
+    ("sub/?/*.txt", {}),
+    ("**", {}),
+    ("**/*.txt", {}),
+    ("**/a.txt", {}),
+    ("sub/**", {}),
+    ("sub/**/", {}),
+    ("sub/**/*.txt", {}),
+    ("sub/**/deep/a.txt", {}),
+    ("sub/${*x}", {}),
+    ("sub/${*x}/", {}),
+    ("${*x}/${*x}.txt", {}),
+    ("sub/${*x}.txt", {"x": "**/*"}),
+    ("sub/${*x}a.txt", {"x": "**/"}),
+    ("sub/${*x}/a.txt", {"x": "[!a]*"}),
+    ("sub/[abd]/a.txt", {}),
+    ("sub/[!c]/*.txt", {}),
+    ("odd[name/*", {}),
+]
+
+SUPERSET_PATHS = [
+    "a.txt",
+    "sub/",
+    "sub/a.txt",
+    "sub/b/",
+    "sub/b/a.txt",
+    "sub/b/deep/",
+    "sub/b/deep/a.txt",
+    "sub/c/b.txt",
+    "sub/d/d.txt",
+    "sub/b/c/deep/a.txt",
+    "sub/deep/a.txt",
+    "odd[name/x",
+    "odd[name/sub/",
+]
+
+
+def test_nglob_to_sqlite_glob_superset():
+    """Every path matched by the regex must also be matched by SQLite's GLOB."""
+    con = sqlite3.connect(":memory:")
+    try:
+        nmatch = 0
+        for pattern, subs in SUPERSET_PATTERNS:
+            regex = re.compile(convert_nglob_to_regex(pattern, subs))
+            sqlite_glob = convert_nglob_to_sqlite_glob(pattern)
+            for path in SUPERSET_PATHS:
+                if regex.fullmatch(path) is not None:
+                    nmatch += 1
+                    (glob_match,) = con.execute("SELECT ? GLOB ?", (path, sqlite_glob)).fetchone()
+                    assert glob_match, (pattern, subs, sqlite_glob, path)
+        # Make sure the test is not vacuous.
+        assert nmatch > 2 * len(SUPERSET_PATTERNS)
+    finally:
+        con.close()
 
 
 def test_nglob_to_regex_groups():
