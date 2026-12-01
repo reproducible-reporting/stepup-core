@@ -2027,8 +2027,8 @@ def render_jinja(
     mode
         The format of the Jinja placeholders:
 
-        - The default (`auto`) selects either `plain` or `latex`,
-          based on the extension of the output file.
+        - The default (`auto`) selects `latex` when the output file has the extension `.tex`,
+          and `plain` otherwise.
         - The `plain` format is the default Jinja style with curly brackets: `{{ }}` etc.
         - The `latex` style replaces curly brackets by angle brackets: `<< >>` etc.
     optional, resources, duration

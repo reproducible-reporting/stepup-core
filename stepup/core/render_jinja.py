@@ -81,12 +81,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--mode",
         choices=RENDER_JINJA_MODES,
-        help="The delimiter style to use.",
+        help="The delimiter style. "
+        "plain uses the default Jinja delimiters with curly brackets, e.g. {{ }}, "
+        "and latex replaces them by angle brackets, e.g. << >>. "
+        "The default, auto, selects latex when the output file has the extension .tex, "
+        "and plain otherwise.",
         default=DEFAULT_RENDER_JINJA_MODE,
     )
     parser.add_argument(
         "--json",
-        help="Variables are given as a JSON string (overrules the variables defined in files).",
+        help="Variables given as a JSON object, which overrule the variables defined in files. "
+        "This option holds the dictionary arguments of render_jinja().",
     )
     args = parser.parse_args(argv)
     try:

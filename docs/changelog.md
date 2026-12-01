@@ -135,6 +135,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   without a trailing slash, or when the output file would be the template itself,
   which it used to overwrite.
   Its `--help` lists the variable files as `variables` instead of `paths_variables`.
+- The `--help` of `sc-render-jinja` describes the three values of `--mode`,
+  and says that `--json` holds the dictionary arguments of `render_jinja()`.
+  The docstring of `render_jinja()` says that `mode="auto"` selects `latex`
+  for an output file with the extension `.tex`.
 - `sc-render-jinja` reports a `StepUpError` or a `ConfigError` as a message without a traceback,
   e.g. for an undefined environment variable in the path of a variables file,
   also when it is run by hand.
