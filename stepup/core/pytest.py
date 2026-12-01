@@ -1024,7 +1024,7 @@ _API_KEYWORD_ONLY = frozenset(
         "optional",
         "resources",
         "duration",
-        "path_step_info",
+        "path_info",
     ]
 )
 """The options of an API function that must be keyword-only wherever they appear."""

@@ -76,7 +76,7 @@ The paths of the files that a step is about, usually its main inputs, are positi
 They are followed by the destination `dest`, if the function has one.
 The options that the API functions of StepUp Core have as well
 are keyword-only wherever they appear:
-`inp`, `env`, `out`, `vol`, `workdir`, `optional`, `resources`, `duration` and `path_step_info`.
+`inp`, `env`, `out`, `vol`, `workdir`, `optional`, `resources`, `duration` and `path_info`.
 Make the other options keyword-only too, so that a call in `plan.py` names them,
 even though the test only checks the options in this list.
 
@@ -90,8 +90,8 @@ even though the test only checks the options in this list.
   This holds for positional arguments as well.
   The long form keeps a path apart from the object that the file holds.
   For example, the file to which a step writes its [`StepInfo`][stepup.core.stepinfo.StepInfo]
-  is an option `path_step_info`, so that a call
-  `step_info = convert_jupyter("demo.ipynb", path_step_info="demo.json")`
+  is an option `path_info`, so that a call
+  `step_info = convert_jupyter("demo.ipynb", path_info="demo.json")`
   does not use the same name for the returned object and for the file.
 
 An argument is a path argument when its annotation is `StrPath`,

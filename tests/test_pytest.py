@@ -514,7 +514,7 @@ def api_good(
     paths_extra: Collection[StrPath] = (),
     inp: Collection[StrPath] = (),
     workdir: StrPath = "./",
-    path_step_info: StrPath | None = None,
+    path_info: StrPath | None = None,
     sysinp: dict[str, StrPath] | None = None,
     optional: bool = False,
     duration: float | None = None,
