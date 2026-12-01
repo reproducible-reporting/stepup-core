@@ -80,7 +80,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "dest",
         type=to_slash,
         help="Output destination: a directory with a trailing slash, or a file. "
-        "When it is a directory, the output file has the name of the template.",
+        "When it is a directory, the output has the name of the template.",
     )
     parser.add_argument(
         "--mode",

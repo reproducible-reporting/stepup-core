@@ -2024,7 +2024,7 @@ def render_jinja(
 
         The very last argument is the output destination:
         a directory with a trailing slash, or a file.
-        When it is a directory, the output file has the name of the template.
+        When it is a directory, the output has the name of the template.
     mode
         The format of the Jinja placeholders:
 
