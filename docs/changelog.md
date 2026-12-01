@@ -19,6 +19,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
+## [4.3.0a2][] - 2026-12-1 {: #v4.3.0a2 }
+
 This release gives the API functions and console scripts of StepUp Core and its extensions
 consistent argument checks and error messages,
 and moves the shared test infrastructure of the extensions into `stepup.core.pytest`.
@@ -204,6 +206,10 @@ and moves the shared test infrastructure of the extensions into `stepup.core.pyt
 
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
 
+This release facilitates generating StepInfo objects and files within a step,
+by tracking amended dependencies, merging StepInfo objects,
+and rebasing contained paths to different working directories.
+
 ### Changed
 
 - **Breaking:** A `StepInfo` stores its working directory as an absolute path, `abs_workdir`,
@@ -253,6 +259,8 @@ and moves the shared test infrastructure of the extensions into `stepup.core.pyt
   depending on which steps had already run.
 
 ## [4.3.0a0][] - 2026-11-23 {: #v4.3.0a0 }
+
+This release adds a registry for the environment variables of StepUp Core and its extensions.
 
 ### Added
 
@@ -2254,6 +2262,7 @@ This release fixes several bugs.
 Initial release
 
 [Unreleased]: https://github.com/reproducible-reporting/stepup-core
+[4.3.0a2]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.0a2
 [4.3.0a1]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.0a1
 [4.3.0a0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.0a0
 [4.2.0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.2.0
