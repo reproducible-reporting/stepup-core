@@ -480,6 +480,22 @@ def test_make_path_out_case():
         make_path_out("Notes.txt", "./sub/../notes.txt", None)
 
 
+def test_make_path_out_reject_existing_dir(path_tmp: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.chdir(path_tmp)
+    Path("out").mkdir()
+    # Without the flag, an existing directory without a trailing slash is a file name.
+    assert make_path_out("foo.svg", "out", None) == "out"
+    assert make_path_out("foo.svg", "out/", ".pdf", reject_existing_dir=True) == "out/foo.pdf"
+    assert make_path_out("foo.svg", "bar.pdf", ".pdf", reject_existing_dir=True) == "bar.pdf"
+    assert make_path_out("foo.svg", None, ".pdf", reject_existing_dir=True) == "foo.pdf"
+    message = "The destination 'out' is a directory. Use 'out/' to write 'out/foo.pdf'."
+    with pytest.raises(PathError, match=f"^{re.escape(message)}$"):
+        make_path_out("foo.svg", "out", ".pdf", reject_existing_dir=True)
+    # The suggestion is checked as well, so it never names the input itself.
+    with pytest.raises(PathError, match="cannot equal the input path"):
+        make_path_out("foo.svg", ".", None, reject_existing_dir=True)
+
+
 @pytest.mark.parametrize(
     ("path", "suffix"),
     [

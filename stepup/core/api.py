@@ -73,6 +73,7 @@ from .path import (
     StrPath,
     anchor_path,
     apply_affixes,
+    check_suffix,
     coerce_path,
     coerce_paths,
     coerce_str,
@@ -82,7 +83,6 @@ from .path import (
     get_root,
     get_stepup_root,
     is_path_type,
-    lower_suffix,
     make_path_out,
     translate,
     translate_back,
@@ -705,10 +705,10 @@ def call(
     StepUpError
         When `optional` and `planning` are both `True`,
         when `function` is not a valid Python function name,
-        when the inline JSON string exceeds 128 KiB (use `args_file` instead),
-        or when `args_file` has an unrecognized extension.
+        or when the inline JSON string exceeds 128 KiB (use `args_file` instead).
     PathError
-        When `executable` does not contain a path separator or is absolute.
+        When `executable` does not contain a path separator or is absolute,
+        or when the extension of `args_file` is not `.json`, `.yaml`, or `.yml`.
     """
     # Validate mutually exclusive flags.
     if optional and planning:
@@ -762,7 +762,7 @@ def call(
     else:
         # The step reads args_file relative to its workdir,
         # whereas the planner writes it relative to its own working directory.
-        _dumpns((su_workdir / su_args_file).normpath(), forwarded)
+        _dumpns((su_workdir / su_args_file).normpath(), forwarded, "args_file")
         command = f"{shlex.quote(executable)} {function} --inp={shlex.quote(su_args_file)}"
         step_inp = [executable, *su_inp_paths, su_args_file]
 
@@ -1876,7 +1876,7 @@ def loadns(
 
     Raises
     ------
-    StepUpError
+    PathError
         When a file in `paths_variables` does not have a `.json`, `.toml`, `.yaml`,
         `.yml`, or `.py` extension.
         No file is amended or read in that case.
@@ -1885,9 +1885,10 @@ def loadns(
     dir_out = Path.cwd() if dir_out is None else coerce_path(dir_out)
     with subs_env_vars() as subs_env:
         su_paths_variables = [subs_env(path_var) for path_var in paths_variables]
-    for path_var in su_paths_variables:
-        if lower_suffix(path_var) not in (".json", ".toml", ".yaml", ".yml", ".py"):
-            raise StepUpError(f"unsupported variable file format: {path_var}")
+    suffixes = [
+        check_suffix(path_var, (".json", ".toml", ".yaml", ".yml", ".py"), "paths_variables")
+        for path_var in su_paths_variables
+    ]
     # A file that another step still has to build raises InputNotFoundError here,
     # which defers the step instead of failing it on a missing file below.
     if do_amend:
@@ -1895,8 +1896,7 @@ def loadns(
 
     # Build a dictionary of variables
     variables = {}
-    for path_var in su_paths_variables:
-        suffix = lower_suffix(path_var)
+    for path_var, suffix in zip(su_paths_variables, suffixes, strict=True):
         if suffix == ".json":
             with open(path_var, encoding="utf-8") as fh:
                 variables.update(json.load(fh))
@@ -1943,37 +1943,37 @@ def dumpns(path: StrPath, data: dict[str, Any] | SimpleNamespace, *, do_amend: b
 
     Raises
     ------
-    StepUpError
+    PathError
         When the file extension is not `.json`, `.yaml`, or `.yml`.
+        The step is not amended in that case.
     """
     with subs_env_vars() as subs_env:
         su_path = subs_env(path)
-    _dumpns(su_path, data, do_amend=do_amend)
+    _dumpns(su_path, data, "path", do_amend=do_amend)
 
 
 def _dumpns(
-    su_path: Path, data: dict[str, Any] | SimpleNamespace, *, do_amend: bool = True
+    su_path: Path, data: dict[str, Any] | SimpleNamespace, name: str, *, do_amend: bool = True
 ) -> None:
     """Write variables to a JSON or YAML file whose path is already substituted.
 
-    See [`dumpns()`][stepup.core.api.dumpns] for the parameters.
+    See [`dumpns()`][stepup.core.api.dumpns] for the parameters and exceptions.
+    The argument `name` is the name of the argument that holds the path, for the error message.
     """
+    suffix = check_suffix(su_path, (".json", ".yaml", ".yml"), name)
     if do_amend:
         amend(out=su_path)
     if isinstance(data, SimpleNamespace):
         data = vars(data)
-    suffix = lower_suffix(su_path)
     if suffix == ".json":
         unstructured = json_converter.unstructure(data)
         with open(su_path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(unstructured, fh, indent=2)
             fh.write("\n")
-    elif suffix in (".yaml", ".yml"):
+    else:
         unstructured = get_yaml_converter().unstructure(data)
         with open(su_path, "w", encoding="utf-8", newline="\n") as fh:
             _import_yaml().dump(unstructured, fh)
-    else:
-        raise StepUpError(f"dumpns: unsupported file format: {su_path.suffix!r}")
 
 
 def _import_yaml() -> ModuleType:

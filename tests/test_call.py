@@ -14,6 +14,7 @@ import yaml
 from stepup.core.api import call
 from stepup.core.call import _dispatch, _print_list, driver
 from stepup.core.enums import Need
+from stepup.core.exceptions import PathError
 from stepup.core.path import anchor_path
 from stepup.core.stepinfo import StepInfo
 
@@ -153,13 +154,13 @@ def test_function_via_inp_yaml_file(monkeypatch, path_tmp):
 
 def test_inp_file_unknown_extension(monkeypatch, path_tmp):
     # subs_env_vars() exits cleanly first (calling amend(env=set())),
-    # then loadns raises ValueError on the unsupported .txt suffix.
+    # then loadns raises PathError on the unsupported .txt suffix.
     args_file = path_tmp / "args.txt"
     with open(args_file, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("x=1")
     monkeypatch.setattr("stepup.core.api.amend", lambda **kw: None)
     args = argparse.Namespace(function="fn", json_inp=None, path_inp=str(args_file))
-    with pytest.raises(ValueError, match="unsupported"):
+    with pytest.raises(PathError, match=r"`paths_variables` must have the extension"):
         _dispatch("s.py", {"fn": lambda: None}, args)
 
 
@@ -501,7 +502,7 @@ def test_args_file_yaml(captured, monkeypatch, path_tmp):
 
 def test_args_file_unknown_ext(captured, monkeypatch, path_tmp):
     monkeypatch.chdir(path_tmp)
-    with pytest.raises(ValueError, match="unsupported"):
+    with pytest.raises(PathError, match=r"`args_file` must have the extension"):
         call("./s.py", "fn", args_file="foo.txt")
     assert len(captured) == 0
 

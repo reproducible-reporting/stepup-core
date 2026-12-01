@@ -503,6 +503,8 @@ and it is handy whenever an API function turns one input file into a derived out
 An API function of an extension that uses `make_path_out()`
 takes the destination as an argument `dest`,
 see [The Destination Argument](#the-destination-argument).
+A console script that derives its output from `dest` passes `reject_existing_dir=True`,
+as explained in [Command-Line Arguments](console_scripts.md#command-line-arguments).
 
 ### Director-Relative Translation
 

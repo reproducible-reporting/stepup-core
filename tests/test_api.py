@@ -300,8 +300,14 @@ def test_loadns_dumpns_suffix_any_case(path_tmp):
 
 def test_loadns_unsupported_not_amended(amend_sub):
     """All suffixes are checked before any file is amended or read."""
-    with pytest.raises(StepUpError, match="unsupported"):
+    with pytest.raises(PathError, match=r"`paths_variables` must have the extension"):
         loadns("missing.json", "a.txt")
+    assert amend_sub.calls == []
+
+
+def test_dumpns_unsupported_not_amended(amend_sub):
+    with pytest.raises(PathError, match=r"`path` must have the extension .* got a\.txt"):
+        dumpns("a.txt", {"a": 10})
     assert amend_sub.calls == []
 
 

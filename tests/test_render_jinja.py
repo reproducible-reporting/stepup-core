@@ -107,7 +107,8 @@ def test_main_dest_existing_directory_without_slash(
 ):
     with pytest.raises(SystemExit):
         main(["template.txt", "variables.json", "out"])
-    assert "out is a directory. Use out/ to write out/template.txt" in capsys.readouterr().err
+    message = "The destination 'out' is a directory. Use 'out/' to write 'out/template.txt'."
+    assert message in capsys.readouterr().err
 
 
 def test_main_dest_equals_template(template_dir: Path, capsys: pytest.CaptureFixture):

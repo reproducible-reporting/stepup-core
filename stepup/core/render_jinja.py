@@ -81,41 +81,10 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     args = parser.parse_args(argv)
     try:
-        args.path_out = _resolve_dest(args.template, args.dest)
-    except (PathError, ValueError) as exc:
+        args.path_out = make_path_out(args.template, args.dest, None, reject_existing_dir=True)
+    except PathError as exc:
         parser.error(str(exc))
     return args
-
-
-def _resolve_dest(path_template: Path, dest: str) -> Path:
-    """Derive the output file from the destination given on the command line.
-
-    Parameters
-    ----------
-    path_template
-        The template file.
-    dest
-        A directory with a trailing slash or a file,
-        as the destination of [`render_jinja()`][stepup.core.api.render_jinja].
-
-    Returns
-    -------
-    path_out
-        The output file to write.
-
-    Raises
-    ------
-    PathError
-        When the output file is the template itself.
-    ValueError
-        When `dest` is an existing directory without a trailing slash.
-    """
-    # The trailing slash is required, as in the API,
-    # so that the meaning of `dest` does not depend on what exists on disk.
-    if not dest.endswith("/") and Path(dest).is_dir():
-        suggestion = make_path_out(path_template, f"{dest}/", None)
-        raise ValueError(f"{dest} is a directory. Use {dest}/ to write {suggestion}")
-    return make_path_out(path_template, dest, None)
 
 
 def _resolve_latex(mode: str, path_out: StrPath) -> bool:

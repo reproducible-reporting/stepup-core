@@ -45,6 +45,51 @@ StepUp creates a step whose command starts with `my-prog ...`.
 Upon execution, StepUp recognizes `my-prog` as a Python entry point and runs it in-process,
 as described under [Command Dispatch](api.md#command-dispatch).
 
+## Command-Line Arguments
+
+A console script that is paired with an API function has a command line that resembles it.
+The positional arguments are named after what they are, e.g. `template` or `notebook`,
+and they are followed by `dest`, which has the same meaning as in the API function.
+The script derives its output file from `dest` with
+[`make_path_out()`][stepup.core.path.make_path_out],
+and reports an invalid argument with `parser.error()`, which prints a usage error
+instead of a traceback:
+
+```python
+import argparse
+
+from stepup.core.exceptions import PathError
+from stepup.core.path import make_path_out
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(prog="my-prog")
+    parser.add_argument("inp", help="The input file.")
+    parser.add_argument(
+        "dest",
+        nargs="?",
+        help="Output destination: omitted, a directory (with a trailing slash) or a file.",
+    )
+    args = parser.parse_args(argv)
+    try:
+        args.path_out = make_path_out(args.inp, args.dest, ".out", reject_existing_dir=True)
+    except PathError as exc:
+        parser.error(str(exc))
+    return args
+```
+
+A directory as `dest` requires a trailing slash, also on the command line,
+so that its meaning does not depend on what exists on disk.
+With `reject_existing_dir=True`, `make_path_out()` reports an existing directory
+without a trailing slash, and suggests the destination with the slash.
+Without it, the error would be a misleading one about the extension of the output,
+or an `IsADirectoryError` when the output is written.
+An API function does not pass `reject_existing_dir=True`,
+because it runs while the plan is made,
+and an unrecorded read of the disk would make the workflow graph depend on its state.
+
+## Examples
+
 StepUp Core uses this same pattern itself.
 For example, [`render_jinja()`][stepup.core.api.render_jinja]
 creates a step whose command starts with `sc-render-jinja ...`,

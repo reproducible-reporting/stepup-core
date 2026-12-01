@@ -62,11 +62,20 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   and returns the suffix in lower case.
   It gives the same check and the same error message
   in all API functions and console scripts of StepUp Core and its extensions.
+- `make_path_out()` has a keyword-only argument `reject_existing_dir`.
+  When `True`, it raises a `PathError` for a destination without a trailing slash
+  that is an existing directory, and suggests the destination with the slash.
+  A console script sets it, as described in
+  [Command-Line Arguments](extending/console_scripts.md#command-line-arguments).
 
 ### Changed
 
 - **Breaking:** The argument `declare` of `is_offline()` is renamed to `do_amend`,
   the name that `loadns()` and `dumpns()` use for an argument that amends the current step.
+- `loadns()`, `dumpns()` and `call()` raise a `PathError` for a file with an unsupported suffix,
+  with the message of `check_suffix()`.
+  `PathError` is a subclass of `StepUpError`, which they raised before.
+  `dumpns()` and `call()` check the suffix before they amend the step.
 - The argument `overwrite_expected` of `run_example()` in `stepup.core.pytest`
   defaults to `None`, which follows `STEPUP_OVERWRITE_EXPECTED`,
   so a test of an example no longer passes it.

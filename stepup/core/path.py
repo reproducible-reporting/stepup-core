@@ -418,7 +418,12 @@ def check_suffix(path: StrPath, suffixes: str | Iterable[str], name: str) -> str
 
 
 def make_path_out(
-    path_in: StrPath, dest: StrPath | None, ext: str | None, other_exts: Iterable[str] = ()
+    path_in: StrPath,
+    dest: StrPath | None,
+    ext: str | None,
+    other_exts: Iterable[str] = (),
+    *,
+    reject_existing_dir: bool = False,
 ) -> Path:
     """Construct an output path given the input path, a destination and the expected extension.
 
@@ -438,6 +443,13 @@ def make_path_out(
         When `None`, the extension of the input is preserved.
     other_exts
         Other extensions in lower case that are allowed for the output.
+    reject_existing_dir
+        When `True`, raise a `PathError` if `dest` has no trailing slash
+        but is an existing directory,
+        with a message that suggests the destination with a trailing slash.
+        This reads the file system,
+        so use it only when the output path is derived while the step runs,
+        not while the plan is made.
 
     Returns
     -------
@@ -447,14 +459,23 @@ def make_path_out(
     Raises
     ------
     PathError
-        If the output path is equal to the input path, after normalization and ignoring case,
-        or if the output path does not have the expected extension.
+        When the output path is equal to the input path, after normalization and ignoring case,
+        when the output path does not have the expected extension,
+        or when `reject_existing_dir` is `True` and `dest` is an existing directory
+        without a trailing slash.
         Paths that differ only in case are the same file
         on the default file systems of macOS and Windows.
     """
     path_in = coerce_path(path_in)
     if dest is not None:
         dest = coerce_str(dest)
+        # The trailing slash stays required,
+        # so that the meaning of `dest` does not depend on what exists on disk.
+        if reject_existing_dir and not dest.endswith("/") and Path(dest).is_dir():
+            suggestion = make_path_out(path_in, f"{dest}/", ext, other_exts)
+            raise PathError(
+                f"The destination '{dest}' is a directory. Use '{dest}/' to write '{suggestion}'."
+            )
     if dest is None or dest.endswith("/"):
         path_out = path_in
         if ext is not None:
