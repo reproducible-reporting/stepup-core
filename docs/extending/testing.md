@@ -1,7 +1,8 @@
 ---
 description: >-
   Test a StepUp extension package with the utilities of stepup.core.pytest,
-  which run integration examples, check the coding conventions of StepUp packages
+  which run integration examples, written as described on this page,
+  check the coding conventions of StepUp packages
   and the registry of their environment variables,
   and skip the tests that need a capability the platform lacks.
 ---
@@ -86,6 +87,8 @@ written with `/` as the only separator on every platform.
 
 ## Integration Examples
 
+An integration example is a directory with a small StepUp project, e.g. `tests/examples/spam/`,
+and a script `main.sh` that builds the project and checks the outcome.
 A test module of integration examples needs little more than the call of `run_example()`:
 
 ```python
@@ -109,6 +112,224 @@ which is long enough for `run_example()` to report an example that is stuck
 with the output it produced so far.
 The decorator `asyncio` is not needed when `asyncio_mode = "auto"` is set for pytest-asyncio.
 
+`run_example()` copies the directory of the example to a temporary directory
+and runs `main.sh` there.
+Every file `expected_*` in the directory of the example is then compared to the file `current_*`
+with the same suffix, which `main.sh` must have written,
+e.g. `current_stdout.txt` to `expected_stdout.txt`.
+The test fails when an output differs or when `main.sh` exits with a nonzero return code.
+It then prints the differences, the return code of `main.sh`, the logs under `.stepup/`,
+and `main.log`, which holds everything that `main.sh` wrote to stdout and stderr.
+Because `main.sh` runs under `bash -x`,
+`main.log` names the command on which the example stopped,
+e.g. a `stepup` client that could not reach the director.
+
+### Layout of an Example
+
+An example contains at least the following files:
+
+- `main.sh`: the script that runs the example, see [below](#writing-the-script-of-an-example).
+- `plan.py`: the plan of the StepUp project.
+- `expected_*`: the expected outputs,
+  e.g. `expected_stdout.txt` for the output of `stepup build`
+  and `expected_graph.txt` for the workflow graph that `stepup graph` writes.
+  An output that is not deterministic gets no expected file,
+  which may be the case for the output of `stepup build` with more than one worker.
+- `.gitignore`: the files that StepUp and `main.sh` write,
+  so that none of them is committed by accident.
+  The [shell boilerplate](#the-shell-boilerplate-of-the-examples) removes these files
+  when `main.sh` starts, so that a run by hand starts from a clean directory.
+  Include at least the following:
+
+    ```text
+    .stepup/
+    current_*
+    # Add any other outputs here
+    ```
+
+Every script that StepUp runs as a step must have the executable bit set,
+including `main.sh`, `plan.py` and any worker scripts like `work.py`.
+Without it, the example fails immediately with "Permission denied".
+Run `chmod +x` on each such file after creating it.
+
+### Writing the Script of an Example
+
+A minimal `main.sh` looks as follows:
+
+```bash
+#!/usr/bin/env -S bash -x
+source ../example.rc
+
+sb -j 1 -w & # > current_stdout.txt &
+PID=$!
+stepup wait
+stepup graph current_graph
+stepup join
+
+set +e; wait $PID; RETURNCODE=$?; set -e
+[[ "${RETURNCODE}" -eq 0 ]] || exit 1
+
+[[ -f result.txt ]] || exit 1
+```
+
+- The shebang line runs bash in verbose mode, which writes the trace of every command to `main.log`.
+- `source ../example.rc` loads the
+  [shell boilerplate](#the-shell-boilerplate-of-the-examples) that StepUp Core ships.
+- `sb` is short for `stepup build`, and it is started in the background
+  with a commented-out redirect.
+  `run_example()` removes the `& #` of every line that starts with `sb` or `stepup`,
+  so that the reporter output is captured in `current_stdout.txt`
+  and compared to `expected_stdout.txt`.
+  When `main.sh` is run by hand, the output goes to the terminal.
+  Every option of `stepup build` can also be given to `sb`, e.g. to raise the log level:
+
+    ```bash
+    sb --log-level=INFO -j 1 -w & # > current_stdout.txt &
+    ```
+
+- The following subcommands of `stepup` interact with the running director
+  and inspect the state of the workflow at well-defined points in time:
+    - `stepup wait` waits until the builder has finished all pending steps.
+      `stepup wait -u <file>` (`--update`) waits for an update or the creation of `<file>`
+      instead, and `stepup wait -d <file>` (`--delete`) for its deletion.
+    - `stepup rebuild` makes the director start another build phase,
+      e.g. after a change to a file.
+    - `stepup graph <prefix>` writes the current workflow graph to `<prefix>.txt`,
+      which is compared to `expected_<prefix>.txt`.
+      Call `stepup wait` first to reach a stable state.
+    - `stepup join` waits for the builder to become idle and stops the director.
+    - `stepup shutdown` stops the director after the running steps have finished.
+    - `stepup clean ...` removes outputs of StepUp.
+      Its output can be redirected to `current_cleanup.txt`
+      and compared to `expected_cleanup.txt`.
+- After `stepup join`, the script waits for `stepup build` and checks its return code.
+  It is **0** when all steps succeeded,
+  and otherwise a sum of the bits documented in [Return Codes](../reference/returncode.md).
+  Never assert a bare number:
+  the boilerplate defines one shell constant per bit
+  (`RETURN_CODE_INTERNAL`, `RETURN_CODE_INTERRUPTED`, `RETURN_CODE_FAILED`,
+  `RETURN_CODE_WARNING`, `RETURN_CODE_PENDING`, `RETURN_CODE_DRAINED`),
+  which say what the example expects instead of leaving the reader to decode a literal.
+    - When a step is expected to fail, assert the return code
+      and look for the failure in the fail log:
+
+        ```bash
+        [[ "${RETURNCODE}" -eq "${RETURN_CODE_FAILED}" ]] || exit 1
+        grep "expected error text" .stepup/fail.log
+        ```
+
+    - Combine bits with an arithmetic expansion.
+      A step that fails without `--keep-going` also drains the scheduler,
+      which is the most common combination:
+
+        ```bash
+        [[ "${RETURNCODE}" -eq $((RETURN_CODE_FAILED | RETURN_CODE_DRAINED)) ]] || exit 1
+        ```
+
+- Lines of the form `[[ -f ... ]] || exit 1` and `[[ ! -f ... ]] || exit 1`
+  check that files are present or absent after a run,
+  e.g. that a failed step did not produce its outputs.
+
+To simulate a change to a file between two build phases
+without modifying the committed source files,
+commit numbered variants of the file, e.g. `plan1.py` and `plan2.py`,
+and copy them to the working name `plan.py` at the right moment in `main.sh`:
+
+```bash
+cp plan1.py plan.py        # first phase
+sb -j 1 -w & # > current_stdout1.txt &
+stepup wait
+...
+
+cp plan2.py plan.py        # second phase, triggers a rerun
+stepup wait -u plan.py
+stepup rebuild
+stepup wait
+```
+
+The working name is then listed in `.gitignore` as well:
+
+```text
+.stepup/
+current_*
+plan.py
+```
+
+### How Outputs Are Compared
+
+`run_example()` cleans up the outputs before comparing them,
+so that they do not depend on the machine, the run or the platform:
+
+- Every example runs with `STEPUP_BUILD_DURATION=0`, whatever the environment of `pytest`,
+  because measured durations affect the order in which ready steps run.
+  Durations declared in `plan.py` with `step(..., duration=...)` are still used.
+  An example that needs measured durations passes `--duration` to `sb`,
+  which takes precedence over the environment variable.
+- Every example runs with `STEPUP_DEBUG=1`,
+  which makes the internal consistency checks of StepUp fatal.
+- The body of the "Standard error" page in the output of `stepup build`
+  is replaced by `(stripped)`,
+  because the standard error varies across platforms and Python versions.
+  To assert specific text on the standard error or output of a step,
+  `grep` it in `.stepup/success.log` from within `main.sh`,
+  which keeps the full reporter output.
+- On a platform without permission bits of files, which is Windows,
+  the file modes and the digests of step hashes are not compared.
+  The digests of files are compared on every platform.
+
+Glob patterns in `plan.py` match only files of the workflow itself,
+never the files that `main.sh` writes, such as `current_stdout.txt` or `current_graph.txt`.
+The output of the example would otherwise depend on how the file watcher reports
+the writes to those files, which differs between platforms.
+When a pattern would cover them, put the files it should match in a subdirectory.
+
+### Portable Scripts
+
+The scripts of an example must run on every platform on which the tests run.
+
+On macOS, bash is version 3.2, and the command-line tools are the BSD versions.
+For example, `wait -f` and `stat -c` do not exist there,
+and `wc -l` pads its count with spaces.
+
+On Windows, `run_example()` runs `main.sh` with the bash and the tools of Git for Windows:
+
+- Run Python as `python3`, in `main.sh` and on the shebang lines of scripts.
+  Windows has no such program, so `run_example()` puts a wrapper with that name on `PATH`,
+  as a user must do to run a step with `shell=True` that starts such a script,
+  see [Platforms](../platforms.md).
+- A Python script whose output is compared, or redirected to a file of the workflow,
+  writes lines that end in `\n`:
+  it opens files with `encoding="utf-8", newline="\n"`,
+  and calls `sys.stdout.reconfigure(newline="\n")` before it prints to a redirected output.
+  Windows ends lines with `\r\n` otherwise, which changes the digests in the expected output.
+- Take the separator of a list of paths from `os.pathsep`,
+  when StepUp or a script splits the list.
+- Check out the files with LF line endings on every platform,
+  with the following line in the `.gitattributes` of the repository:
+
+    ```text
+    * text=auto eol=lf
+    ```
+
+    With CRLF, the digests and sizes of files in the expected output differ,
+    and `main.sh` itself fails in bash.
+
+- Git for Windows converts POSIX-looking arguments of a native program,
+  such as `/opt` or `--prefix=/usr`, to Windows paths.
+  An example that needs the literal text sets `MSYS_NO_PATHCONV=1` for that command.
+- Git for Windows converts POSIX paths in the environment of a Windows program,
+  such as `${PWD}`, to Windows paths, also in a list of paths separated by colons.
+  It leaves a list with an empty item alone, so write
+  `"${PWD}/pkgs${PYTHONPATH:+:${PYTHONPATH}}"` instead of `"${PWD}/pkgs:${PYTHONPATH}"`.
+- Python prints the file names of a traceback with backslashes,
+  so a `grep` for such a name accepts both separators.
+- An example that cannot work without permission bits, symbolic links or another feature
+  that Windows lacks is skipped with the matching
+  [capability marker](#capability-and-resource-markers),
+  with a comment that gives the reason.
+
+### Regenerating Expected Outputs
+
 When the environment variable `STEPUP_OVERWRITE_EXPECTED` is set to a true value, e.g. `1`,
 `run_example()` writes the outputs to the expected files instead of comparing them:
 
@@ -117,7 +338,11 @@ STEPUP_OVERWRITE_EXPECTED=1 pytest tests/test_examples.py -k spam
 ```
 
 Only the expected files that already exist are written,
-so a new example needs an empty `expected_*` file for every output that it compares.
+so a new example needs an empty `expected_*` file for every output that it compares,
+e.g. `expected_stdout.txt` and `expected_graph.txt`,
+and for every phase of an example with several phases,
+e.g. `expected_stdout1.txt` and `expected_stdout2.txt`.
+Without these placeholders, nothing is written.
 Review the changes in the expected files with `git diff` before committing them.
 The argument `overwrite_expected` of `run_example()` overrides the variable when it is given.
 A test that compares other outputs to files in the source tree
@@ -215,8 +440,15 @@ which loads the shell boilerplate that StepUp Core ships as
 It stops what `main.sh` leaves running in the background when it exits,
 and it defines the bits of the [return code](../reference/returncode.md) of `stepup build`
 as shell constants, e.g. `RETURN_CODE_FAILED`.
+It also removes the files listed in the `.gitignore` of the example, before the example runs.
 `run_example()` copies it next to the directory in which it runs the example,
 so an extension does not keep a copy of its own.
+
+The boilerplate installs a trap on `EXIT` that stops the background processes of `main.sh`,
+e.g. `sb ... &` after a failed command, and then calls the shell function `cleanup`.
+An example that needs a teardown of its own, such as removing a temporary directory,
+redefines `cleanup` after sourcing `example.rc`.
+It never sets a trap on `EXIT` itself, because that would replace the one of the boilerplate.
 
 When the rootdir of pytest has a directory `tests/examples/`,
 the plugin also writes a copy to `tests/examples/example.rc` at the start of every run,

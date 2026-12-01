@@ -101,12 +101,18 @@ the final check is a run on the real platform.
 each with `plan.py`, `main.sh`, and `expected_stdout*.txt` / `expected_graph*.txt`.
 These are run by `tests/test_examples.py`.
 
-The conventions for **writing** an example live in `tests/examples/README.md`:
-the `main.sh` boilerplate, the `& #` redirect trick, the executable-bit requirement,
-and how `expected_*` files are regenerated
-(which needs empty placeholder files to exist first, or nothing is written).
-They are loaded automatically via `tests/examples/CLAUDE.md` when editing an example.
-Keep that README the single source of truth: do not restate its rules here.
+The conventions for **writing** an example live in two places,
+which `tests/examples/CLAUDE.md` loads automatically when editing an example:
+
+- `docs/extending/testing.md` holds every rule that the extensions share with StepUp Core:
+  the `main.sh` boilerplate, the `& #` redirect trick, the executable-bit requirement,
+  the rules for portable scripts,
+  and how `expected_*` files are regenerated
+  (which needs empty placeholder files to exist first, or nothing is written).
+  The extensions read these rules in the published docs of the release they test against.
+- `tests/examples/README.md` holds the rules that only apply to the examples of StepUp Core.
+
+Each rule lives in one of the two, never in both, and none of them is restated here.
 
 What belongs here instead, because it concerns `tests/test_examples.py` itself:
 
@@ -126,7 +132,7 @@ What belongs here instead, because it concerns `tests/test_examples.py` itself:
 
   Every entry has a comment with its reason.
   Keep these sets short: an example that fails on one platform is ported when possible,
-  following the rules for portable scripts in `tests/examples/README.md`,
+  following the rules for portable scripts in `docs/extending/testing.md`,
   and only skipped when the feature it tests does not exist there.
 
 `stepup/core/pytest.py` holds the pytest helpers that drive these workflows,

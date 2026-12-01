@@ -26,7 +26,7 @@ A failing command in `main.sh` fails the build, and the workflow also fails
 when a regenerated `stdout*.txt` gains a `FAIL` line.
 Examples with an intended failure run with `-j 1`, so that their `FAIL` lines stay in place.
 The scripts of the examples run in the bash of Git for Windows there,
-so they follow the rules for portable scripts in `tests/examples/README.md`,
+so they follow the rules for portable scripts in `docs/extending/testing.md`,
 and need Graphviz (`dot`) and a `python3` wrapper,
 which `smoke.yaml` installs and `docs/platforms.md` describes for the wrapper.
 
