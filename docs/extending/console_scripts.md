@@ -36,9 +36,9 @@ from stepup.core.path import StrPath, make_path_out
 from stepup.core.stepinfo import StepInfo
 
 
-def my_prog(path_inp: StrPath, dest: StrPath | None = None) -> StepInfo:
-    path_out = make_path_out(path_inp, dest, ".out")
-    return run(f"my-prog {shq(path_inp)} {shq(path_out)}", inp=path_inp, out=path_out)
+def my_prog(path_txt: StrPath, dest: StrPath | None = None) -> StepInfo:
+    path_out = make_path_out(path_txt, dest, ".out")
+    return run(f"my-prog {shq(path_txt)} {shq(path_out)}", inp=path_txt, out=path_out)
 ```
 
 When a user calls `my_prog()` in a workflow `plan.py`,
@@ -67,22 +67,22 @@ from stepup.core.path import make_path_out
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse and check the command-line arguments of `my-prog`."""
     parser = argparse.ArgumentParser(
-        prog="my-prog", description="Convert an input file to an output file."
+        prog="my-prog", description="Convert a text file to an output file."
     )
-    parser.add_argument("inp", help="The input file.")
+    parser.add_argument("txt", help="The text file.")
     parser.add_argument(
         "dest",
         nargs="?",
         help="Output destination: omitted, a directory with a trailing slash, or a file. "
-        "When omitted, the output is written next to the input file, with the extension .out. "
-        "When it is a directory, the output has the name of the input file, "
+        "When omitted, the output is written next to the text file, with the extension .out. "
+        "When it is a directory, the output has the name of the text file, "
         "with the extension .out. "
         "A file must have the extension .out.",
     )
     args = parser.parse_args(argv)
     try:
         args.path_out = make_path_out(
-            args.inp,
+            args.txt,
             args.dest,
             ".out",
             reject_existing_dir=True,
@@ -131,7 +131,7 @@ from stepup.core.extapi import check_input_file, console_script
 def main(argv: Sequence[str] | None = None) -> None:
     """Run the `my-prog` console script."""
     args = parse_args(argv)
-    check_input_file(args.inp, "inp")
+    check_input_file(args.txt, "txt")
     ...
 ```
 
@@ -217,7 +217,8 @@ The docstring of `path_info` starts with
 "A JSON file to which the dependencies of the step are written when the step succeeds,
 in the format of `dump_step_info()` of StepUp Core."
 and the help of `--info` with "Write a step info file with the dependencies of the step",
-followed by the specifics of the script, and ends with "Only possible in a step of StepUp."
+followed by the specifics of the script and ", useful for archiving.",
+and ends with "Only possible in a step of StepUp."
 
 A step info file can only be written in a step,
 because the dependencies declared in the plan are unknown when the script is run by hand.
@@ -247,7 +248,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--info",
         help="Write a step info file with the dependencies of the step, "
-        "including those found while `my-prog` runs. "
+        "including the files that the text file includes, useful for archiving. "
         "Only possible in a step of StepUp.",
     )
     ...

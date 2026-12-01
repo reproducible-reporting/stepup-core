@@ -176,6 +176,8 @@ so that the same argument is explained in the same way everywhere:
 - **`dest`** starts with "Output destination:" followed by what it may be,
   e.g. "`None`, a directory with a trailing slash, or a file.",
   and then has one sentence for each of these cases, in the same order.
+  When `dest` can only be a file, the extension is part of the first sentence,
+  e.g. "Output destination: a file with the extension `.pdf`."
   The help of `dest` in the parser of the console script has the same sentences,
   with "omitted" in place of `None`.
 - **A default that is read from an environment variable** is phrased in one of two ways.
@@ -522,11 +524,11 @@ amending the current step's environment dependencies accordingly:
 from stepup.core.api import subs_env_vars
 
 
-def my_api_function(path_inp, path_out):
+def my_api_function(path_txt, dest):
     with subs_env_vars() as subs_env:
-        su_path_inp = subs_env(path_inp)
-        su_path_out = subs_env(path_out)
-    # su_path_inp and su_path_out are now substituted and normalized Path objects
+        su_path_txt = subs_env(path_txt)
+        su_dest = subs_env(dest)
+    # su_path_txt and su_dest are now substituted and normalized Path objects
 ```
 
 Calling the substitutor normalizes the result,
