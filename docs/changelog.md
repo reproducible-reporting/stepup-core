@@ -472,6 +472,7 @@ which are fixed in this release.
   [How Watch Mode Observes Changes](reference/interactive.md#how-watch-mode-observes-changes).
   On Linux, StepUp still uses inotify through asyncinotify,
   because of its lower overhead and better accuracy.
+
 - The processes of a build can talk to each other over TCP sockets on the loopback interface,
   as an alternative to Unix domain sockets, which Python does not offer on Windows.
   A client must authenticate with a random token,
@@ -480,6 +481,7 @@ which are fixed in this release.
   On Windows, the privacy of this file depends on the version of Python,
   see `STEPUP_RPC_TRANSPORT` in
   [Configuration](reference/configuration.md#stepup-core-module-environment-variables).
+
 - The new class [`stepup.core.path.Path`][stepup.core.path.Path],
   a subclass of `path.Path` whose only path separator is `/` on every platform.
   All functions of StepUp that return a path now return an instance of this class.
@@ -487,14 +489,17 @@ which are fixed in this release.
   On Windows, it also removes the prefix `\\?\` of an extended-length path.
   Extension packages should import `Path` from `stepup.core.path` instead of from `path`,
   see [Path Manipulation](extending/api.md#path-manipulation).
+
 - The new test `ConventionTests.test_slash_paths` in `stepup.core.pytest`
   tests that a package does not use `path.Path`, `os.sep` or `os.path`.
   An extension package that subclasses `ConventionTests` gets this test too,
   and can skip it with `native_path_modules = None`.
+
 - The environment variable `STEPUP_SHELL` selects the POSIX shell for commands with `shell=True`,
   in steps and in `run_subprocess()` of `stepup.core.extapi`.
   The default is still `/bin/sh` on Linux and macOS,
   see [Configuration](reference/configuration.md#stepup-core-module-environment-variables).
+
 - Tested with Python 3.15 on Linux and macOS.
 
 ### Changed
@@ -1742,8 +1747,8 @@ Improved return code and a bugfix.
     - `4` = at least one step remained pending
     - `8` = at least one step was still runnable
 
-  Some sums of return codes are possible.
-  For example `6` means that at least one step failed and at least one step remained pending.
+    Some sums of return codes are possible.
+    For example `6` means that at least one step failed and at least one step remained pending.
 
 ## Fixed
 

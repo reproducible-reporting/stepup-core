@@ -12,7 +12,6 @@ prune overrides
 prune tools
 exclude .editorconfig
 exclude .gitignore
-exclude .markdownlint-cli2.jsonc
 exclude .pre-commit-config.yaml
 exclude zensical.toml
 

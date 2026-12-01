@@ -27,8 +27,3 @@ tests/examples/example.rc
 
 # Temporary files
 *.swp
-
-# NodeJS (for markdownlint)
-node_modules/
-package-lock.json
-package.json

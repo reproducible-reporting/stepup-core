@@ -72,6 +72,7 @@ The differences you are most likely to run into are:
   Windows has no executable bit,
   so a script that you add to Git on Windows is not executable after a checkout on Linux or macOS.
   Mark it with `git add --chmod=+x script.py`.
+
 - **The programs of shell commands.**
   A shell command runs the programs that its shell finds on `PATH`:
   the GNU tools on Linux, the BSD tools on macOS, and on Windows those of the shell you installed.
@@ -181,6 +182,7 @@ You will notice this convention in the following situations:
   `os.path.normpath(path)` gives the native spelling of a path, for a program that needs it.
   Put such a path into a command with `shlex.quote()`, which keeps its backslashes,
   and not with `shq()`, which writes `/` again.
+
 - **Lists of paths.**
   The items of `STEPUP_PATH_FILTER`
   and of a variable read with [`getenv(..., multi=True)`][stepup.core.api.getenv]
@@ -230,8 +232,10 @@ That bash behaves differently from bash on Linux in a few ways:
   This conversion is what allows the result of e.g. `mktemp -d` to be passed to a Windows program.
   To pass such an argument unchanged, set `MSYS_NO_PATHCONV=1` for that one command,
   e.g. `MSYS_NO_PATHCONV=1 ./tool.exe /opt`.
+
 - **It drops every carriage return from a command**, also inside quotes.
   A shell command with a literal `\r` therefore does something else than on Linux and macOS.
+
 - **It has no `python3`.**
   A virtual environment on Windows has a `python.exe` and no `python3.exe`.
   StepUp starts a script with a `python3` shebang line with its own Python,

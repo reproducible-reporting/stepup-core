@@ -130,10 +130,10 @@ What belongs here instead, because it concerns `tests/test_examples.py` itself:
       which takes a privilege on Windows.
     - `EXAMPLES_REQUIRE_USR_BIN_ENV`: the example uses the file `/usr/bin/env` as such.
 
-  Every entry has a comment with its reason.
-  Keep these sets short: an example that fails on one platform is ported when possible,
-  following the rules for portable scripts in `docs/extending/testing.md`,
-  and only skipped when the feature it tests does not exist there.
+    Every entry has a comment with its reason.
+    Keep these sets short: an example that fails on one platform is ported when possible,
+    following the rules for portable scripts in `docs/extending/testing.md`,
+    and only skipped when the feature it tests does not exist there.
 
 `stepup/core/pytest.py` holds the pytest helpers that drive these workflows,
 including the comparison of `current_*` against `expected_*` files.

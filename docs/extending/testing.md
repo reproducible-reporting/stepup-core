@@ -23,6 +23,7 @@ holds test utilities that extension packages can reuse:
   see [below](#integration-examples).
   [`run_plan()`][stepup.core.pytest.run_plan]
   runs the `plan.py` of an example as an ordinary Python script.
+
 - [`OutputRule`][stepup.core.pytest.OutputRule] tells `run_example()`
   how to clean up the outputs whose names match a pattern.
   It normalizes an output into the form that is stored in the expected file,
@@ -79,6 +80,7 @@ holds test utilities that extension packages can reuse:
 - [`EnvVarTests`][stepup.core.pytest.EnvVarTests]
   checks the [environment variables](env_vars.md) that a package registers,
   see [below](#environment-variables).
+
 - [`record_run()`][stepup.core.pytest.record_run]
   records what the API functions of a package pass to `run()`,
   and [`parse_command()`][stepup.core.pytest.parse_command]
@@ -133,12 +135,15 @@ e.g. a `stepup` client that could not reach the director.
 An example contains at least the following files:
 
 - `main.sh`: the script that runs the example, see [below](#writing-the-script-of-an-example).
+
 - `plan.py`: the plan of the StepUp project.
+
 - `expected_*`: the expected outputs,
   e.g. `expected_stdout.txt` for the output of `stepup build`
   and `expected_graph.txt` for the workflow graph that `stepup graph` writes.
   An output that is not deterministic gets no expected file,
   which may be the case for the output of `stepup build` with more than one worker.
+
 - `.gitignore`: the files that StepUp and `main.sh` write,
   so that none of them is committed by accident.
   The [shell boilerplate](#the-shell-boilerplate-of-the-examples) removes these files
@@ -177,8 +182,10 @@ set +e; wait $PID; RETURNCODE=$?; set -e
 ```
 
 - The shebang line runs bash in verbose mode, which writes the trace of every command to `main.log`.
+
 - `source ../example.rc` loads the
   [shell boilerplate](#the-shell-boilerplate-of-the-examples) that StepUp Core ships.
+
 - `sb` is short for `stepup build`, and it is started in the background
   with a commented-out redirect.
   `run_example()` removes the `& #` of every line that starts with `sb` or `stepup`,
@@ -206,6 +213,7 @@ set +e; wait $PID; RETURNCODE=$?; set -e
     - `stepup clean ...` removes outputs of StepUp.
       Its output can be redirected to `current_cleanup.txt`
       and compared to `expected_cleanup.txt`.
+
 - After `stepup join`, the script waits for `stepup build` and checks its return code.
   It is **0** when all steps succeeded,
   and otherwise a sum of the bits documented in [Return Codes](../reference/returncode.md).
@@ -301,13 +309,16 @@ On Windows, `run_example()` runs `main.sh` with the bash and the tools of Git fo
   Windows has no such program, so `run_example()` puts a wrapper with that name on `PATH`,
   as a user must do to run a step with `shell=True` that starts such a script,
   see [Platforms](../platforms.md).
+
 - A Python script whose output is compared, or redirected to a file of the workflow,
   writes lines that end in `\n`:
   it opens files with `encoding="utf-8", newline="\n"`,
   and calls `sys.stdout.reconfigure(newline="\n")` before it prints to a redirected output.
   Windows ends lines with `\r\n` otherwise, which changes the digests in the expected output.
+
 - Take the separator of a list of paths from `os.pathsep`,
   when StepUp or a script splits the list.
+
 - Check out the files with LF line endings on every platform,
   with the following line in the `.gitattributes` of the repository:
 
@@ -321,12 +332,15 @@ On Windows, `run_example()` runs `main.sh` with the bash and the tools of Git fo
 - Git for Windows converts POSIX-looking arguments of a native program,
   such as `/opt` or `--prefix=/usr`, to Windows paths.
   An example that needs the literal text sets `MSYS_NO_PATHCONV=1` for that command.
+
 - Git for Windows converts POSIX paths in the environment of a Windows program,
   such as `${PWD}`, to Windows paths, also in a list of paths separated by colons.
   It leaves a list with an empty item alone, so write
   `"${PWD}/pkgs${PYTHONPATH:+:${PYTHONPATH}}"` instead of `"${PWD}/pkgs:${PYTHONPATH}"`.
+
 - Python prints the file names of a traceback with backslashes,
   so a `grep` for such a name accepts both separators.
+
 - An example that cannot work without permission bits, symbolic links or another feature
   that Windows lacks is skipped with the matching
   [capability marker](#capability-and-resource-markers),

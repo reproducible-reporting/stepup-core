@@ -227,16 +227,21 @@ Some conventions specific to this codebase:
     - Use single backticks for all inline code, not double backticks.
     - Use triple backticks for code blocks,
       and specify the language for syntax highlighting (e.g., ```python).
+
 - Lines are wrapped using semantic breaks, per [Semantic Line Breaks](#semantic-line-breaks) above.
+
 - Use the imperative mood for function descriptions
   (e.g., "Compute the hash of a file."),
   except for `@property` getters where the description should be a noun phrase
   (e.g., "The parent directory path.").
+
 - Do not repeat type annotations in the docstring,
   because they are already in the function signature.
+
 - In `Parameters` sections, use the **parameter name** as the heading for each parameter.
   Grouping closely related parameters under a combined heading
   (e.g., `stdout, stderr`) is allowed when parameters are better described together.
+
 - Describe the effect of a boolean parameter or attribute with "When `True`, ..."
   or "When `False`, ...", not with "If `True`, ..." or "Set to `True` to ...".
   Write `True` and `False` in backticks wherever they appear in docstring prose.

@@ -275,7 +275,9 @@ and cannot be configured through config files or command-line options.
     When `STEPUP_SHELL` is not set on Windows, StepUp uses the first of:
 
     1. `sh` on `PATH`, unless it lies in the Windows directory, which holds the launchers of WSL.
+
     2. `bin\sh.exe` of the Git installation whose `git` is on `PATH`.
+
     3. `bin\sh.exe` of the installation of Git for Windows that is recorded in the registry,
        for the current user first and for all users second.
 
