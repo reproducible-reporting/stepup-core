@@ -238,6 +238,34 @@ Two cases keep their `TypeError`:
 - A helper that only extension code calls, such as `run_subprocess()`,
   because a wrong type passed to it is a bug in the extension and not in `plan.py`.
 
+### Options Without Effect
+
+An option may have no effect for some steps,
+e.g. a resolution when the output is a vector PDF,
+or a timeout when no code is executed.
+An API function rejects such an option only when ignoring it
+would make the output differ from what the call asks for,
+and ignores it otherwise.
+For example, parameters for a notebook that is converted without executing it are rejected,
+because the result would show the outputs stored in the notebook,
+which were computed with other parameters,
+and nothing would tell the user.
+
+Ignoring the other options keeps plans simple,
+because a plan often passes the same options to several calls,
+e.g. `resolution=300` in a loop over a PDF and a PNG output.
+Such an option is a default at the scope of the plan,
+and it behaves like a default from an environment variable,
+which never makes a step fail that does not use it
+(see [Reading a Variable](env_vars.md#reading-a-variable)).
+
+An ignored option is left out of the command,
+so that changing it does not make the step run again.
+Its value is still checked, e.g. `resolution=0` is an error also for a PDF output,
+because that check only looks at the argument itself.
+The docstring of such an option says when it is used,
+with a sentence such as "Only used when `execute` is `True`."
+
 ## Building the Command
 
 An API function builds the command of its step as a list `parts`,

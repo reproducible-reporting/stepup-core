@@ -119,6 +119,13 @@ so that the step runs again when the variable changes.
 A variable that does not change the outputs of the step,
 such as a timeout, is read with `do_amend=False`.
 
+A variable that sets the default of an option is read only when the step uses that option,
+e.g. the default resolution of a PNG output only when the output is a PNG.
+Such a variable is set once for all steps,
+so its value must never make a step fail that does not use it.
+An invalid value is then reported only by the steps that use it,
+which also keeps them from becoming environment dependencies of the other steps.
+
 ## Secrets
 
 A secret, such as a token or a password, must be read from an environment variable

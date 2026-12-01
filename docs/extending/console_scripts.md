@@ -90,6 +90,13 @@ An API function does not pass `reject_existing_dir=True`,
 because it runs while the plan is made,
 and an unrecorded read of the disk would make the workflow graph depend on its state.
 
+A console script handles an option without effect in the same way as its API function,
+following [Options Without Effect](api.md#options-without-effect):
+it rejects the option only when ignoring it would change the output.
+The help of an option that may be ignored says when it is used,
+e.g. "Only used with --execute.",
+where the docstring of the API function says "Only used when `execute` is `True`."
+
 ## The Entry Point Function
 
 The module of a console script has a function `main()`, which is the entry point,
