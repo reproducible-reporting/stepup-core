@@ -124,6 +124,29 @@ def test_main_dest_equals_template(template_dir: Path, capsys: pytest.CaptureFix
     assert Path("template.txt").read_text(encoding="utf-8") == "Hello {{ name }}!\n"
 
 
+def test_main_json_overrules_files(template_dir: Path):
+    main(["template.txt", "variables.json", "out/", '--json={"name": "Carol"}'])
+    assert Path("out/template.txt").read_text(encoding="utf-8") == "Hello Carol!\n"
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("{", "`--json` is not valid JSON: Expecting property name"),
+        ("[1]", "`--json` must be a JSON object, got '[1]'."),
+        ('"name"', "`--json` must be a JSON object, got '\"name\"'."),
+    ],
+)
+def test_main_json_invalid(
+    template_dir: Path, capsys: pytest.CaptureFixture, value: str, message: str
+):
+    with pytest.raises(SystemExit) as exc_info:
+        main(["template.txt", "variables.json", "out/", f"--json={value}"])
+    assert exc_info.value.code == 2
+    assert f"sc-render-jinja: error: {message}" in capsys.readouterr().err
+    assert not Path("out/template.txt").exists()
+
+
 @pytest.mark.parametrize(
     ("argv", "message"),
     [

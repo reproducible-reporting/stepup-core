@@ -150,6 +150,9 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   and says that `--json` holds the dictionary arguments of `render_jinja()`.
   The docstring of `render_jinja()` says that `mode="auto"` selects `latex`
   for an output file with the extension `.tex`.
+- `sc-render-jinja` reports a value of `--json` that is not a JSON object as a usage error
+  instead of a traceback.
+  The namespace of its `parse_args()` holds the loaded dictionary in `json`.
 - `sc-render-jinja` reports a `StepUpError` or a `ConfigError` as a message without a traceback,
   e.g. for an undefined environment variable in the path of a variables file,
   also when it is run by hand.
@@ -157,6 +160,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   instead of defining a step that fails when it runs.
   `sc-render-jinja` checks the extensions before it reads any variables file,
   and its message names the positional argument `variables`.
+- `render_jinja()` raises a `StepUpError` when a variables dictionary has a key
+  that is not a string, or a value that cannot be serialized to JSON.
+  It used to write such a key as a string, e.g. `{1: 2}` as `{"1": 2}`,
+  and to raise the `TypeError` of `json.dumps()`, which was reported with a traceback.
 - `render_jinja()` accepts a template without variables, e.g. `render_jinja("t.txt", "o.txt")`,
   as `sc-render-jinja` already did.
   It used to raise a `TypeError` for two positional arguments,

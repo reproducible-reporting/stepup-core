@@ -3,7 +3,6 @@
 """Tests for stepup.core.api."""
 
 import contextlib
-import json
 import logging
 import os
 import pathlib
@@ -436,6 +435,19 @@ def test_render_jinja_wrong_type(args, match):
         render_jinja(*args)
 
 
+@pytest.mark.parametrize(
+    ("variables", "match"),
+    [
+        ({1: 2}, "keys of a variables dictionary must be strings, got 1"),
+        ({"x": object()}, "values of a variables dictionary must be JSON-serializable"),
+    ],
+)
+def test_render_jinja_invalid_variables(captured_step_kwargs, variables, match):
+    with pytest.raises(StepUpError, match=match):
+        render_jinja("t.txt", variables, "o.txt")
+    assert captured_step_kwargs == []
+
+
 def test_render_jinja_too_few_args():
     with pytest.raises(TypeError, match="At least two positional arguments"):
         render_jinja("doc.tex")
@@ -485,7 +497,7 @@ def test_render_jinja_round_trip(captured_step_kwargs, mode):
     assert [parsed.template, *parsed.variables] == kwargs["inp"]
     assert parsed.path_out == kwargs["out"] == "out dir/my template.txt"
     assert parsed.mode == mode
-    assert json.loads(parsed.json) == variables
+    assert parsed.json == variables
 
 
 @pytest.mark.parametrize(

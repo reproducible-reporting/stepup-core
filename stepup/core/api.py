@@ -2046,6 +2046,8 @@ def render_jinja(
         When the first argument is not a path to a template,
         when the last argument is not a path to a destination,
         when any of the variable arguments is neither a path nor a dictionary,
+        when a key of a dictionary is not a string,
+        when a value of a dictionary cannot be serialized to JSON,
         or when `mode` is not one of `'auto'`, `'plain'`, or `'latex'`.
     PathError
         When a file with variables does not have a `.json`, `.toml`, `.yaml`,
@@ -2077,6 +2079,11 @@ def render_jinja(
     paths_variables = []
     for arg in args[1:-1]:
         if isinstance(arg, dict):
+            for key in arg:
+                if not isinstance(key, str):
+                    raise StepUpError(
+                        f"The keys of a variables dictionary must be strings, got {key!r}."
+                    )
             variables.update(arg)
         elif isinstance(arg, (str, os.PathLike)):
             paths_variables.append(arg)
@@ -2101,7 +2108,13 @@ def render_jinja(
     if mode != DEFAULT_RENDER_JINJA_MODE:
         parts.append(f"--mode={mode}")
     if len(variables) > 0:
-        parts.append(f"--json={shlex.quote(json.dumps(variables))}")
+        try:
+            variables_json = json.dumps(variables)
+        except (TypeError, ValueError) as exc:
+            raise StepUpError(
+                f"The values of a variables dictionary must be JSON-serializable: {exc}"
+            ) from exc
+        parts.append(f"--json={shlex.quote(variables_json)}")
     return step(
         " ".join(parts),
         inp=paths_inp,

@@ -44,7 +44,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     # The local imports are only known after the Python variable files have been executed.
     amend(inp=get_local_import_paths())
     if args.json is not None:
-        variables.update(json.loads(args.json))
+        variables.update(args.json)
     result = render_jinja_file(args.template, variables, latex=latex)
     with open(args.path_out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(result)
@@ -58,7 +58,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     Returns
     -------
     args
-        The arguments, with the output file derived from `dest` in `path_out`.
+        The arguments, with the output file derived from `dest` in `path_out`
+        and the dictionary loaded from the JSON object of `--json` in `json`.
     """
     parser = argparse.ArgumentParser(
         prog="sc-render-jinja",
@@ -103,7 +104,20 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         args.path_out = make_path_out(args.template, args.dest, None, reject_existing_dir=True)
     except PathError as exc:
         parser.error(str(exc))
+    if args.json is not None:
+        args.json = _load_json_option(parser, args.json)
     return args
+
+
+def _load_json_option(parser: argparse.ArgumentParser, value: str) -> dict[str, Any]:
+    """Load the JSON object of the `--json` option, or report a usage error."""
+    try:
+        result = json.loads(value)
+    except json.JSONDecodeError as exc:
+        parser.error(f"`--json` is not valid JSON: {exc}")
+    if not isinstance(result, dict):
+        parser.error(f"`--json` must be a JSON object, got {value!r}.")
+    return result
 
 
 def _resolve_latex(mode: str, path_out: StrPath) -> bool:

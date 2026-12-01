@@ -277,7 +277,7 @@ def test_parse_command():
     assert args.template == "my template.txt"
     assert args.variables == ["vars.json"]
     assert args.path_out == "out/my template.txt"
-    assert args.json == '{"a": 1}'
+    assert args.json == {"a": 1}
 
 
 def test_parse_command_run_call():
