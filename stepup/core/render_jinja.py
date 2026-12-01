@@ -29,7 +29,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parse_args(argv)
     latex = _resolve_latex(args.mode, args.path_out)
     dir_out = args.path_out.parent.absolute()
-    variables = vars(loadns(*args.paths_variables, dir_out=dir_out, do_amend=False))
+    variables = vars(loadns(*args.variables, dir_out=dir_out, do_amend=False))
     # The local imports are only known after the Python variable files have been executed.
     amend(inp=get_local_import_paths())
     if args.json is not None:
@@ -55,7 +55,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("template", type=Path, help="The template file.")
     parser.add_argument(
-        "paths_variables",
+        "variables",
         nargs="*",
         type=Path,
         help="Python, JSON, TOML or YAML files defining variables. "

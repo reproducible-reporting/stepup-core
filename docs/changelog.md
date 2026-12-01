@@ -129,6 +129,7 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   `sc-render-jinja` stops with an error when the destination is an existing directory
   without a trailing slash, or when the output file would be the template itself,
   which it used to overwrite.
+  Its `--help` lists the variable files as `variables` instead of `paths_variables`.
 - `sc-render-jinja` reports a `StepUpError` or a `ConfigError` as a message without a traceback,
   e.g. for a variables file with an unsupported suffix, also when it is run by hand.
 - **Breaking:** The deprecated `driver()` in `stepup.core.script` raises a `StepUpError`
