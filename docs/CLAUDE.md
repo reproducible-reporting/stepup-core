@@ -45,6 +45,12 @@ A code example on a page follows every convention that the page states,
 because readers copy the example rather than the prose.
 When a page gains a rule, update its examples to follow it.
 
+## The User's View
+
+Pages for users describe what the user writes, runs and sees.
+Names of internal parts (the director, the step executor, RPC)
+belong on pages about StepUp's design, unless the user deals with them directly.
+
 ## Social Card
 
 `docs/social-card.svg` is the editable source of the link preview image

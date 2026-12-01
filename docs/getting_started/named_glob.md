@@ -105,8 +105,8 @@ In the example below, each directory represents a chapter from course notes,
 containing source files for individual sections.
 The files in this example are just placeholders and the operations in the workflow are just mockups,
 but the structure is realistic enough to illustrate the use of named globs.
-In a realistic setting, one could envision building PDF presentations from LaTeX sources instead,
-using [StepUp RepRep](https://reproducible-reporting.github.io/stepup-reprep/stable/)
+In a realistic setting, one could envision building PDFs,
+using [StepUp Report](https://reproducible-reporting.github.io/stepup-report/)
 to drive your LaTeX or Typst builds.
 
 Create the following directory layout with markdown files:

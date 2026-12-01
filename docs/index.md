@@ -16,18 +16,53 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 StepUp is a dynamic build tool for workflows written in Python.
 Like [Make](https://en.wikipedia.org/wiki/Make_(software)),
 it reruns only the steps whose inputs have changed.
-Unlike most build tools, StepUp starts executing steps with only partial knowledge of the workflow.
-A platform-independent `plan.py` script defines the initial steps,
-and while the workflow runs, any step can add more steps and dependencies,
+Unlike most build tools, StepUp starts executing steps before the workflow is fully known.
+The first steps are defined in a `plan.py` script.
+While the workflow runs, any step can define more steps and dependencies,
 based on the outputs built so far.
-Workflows can thus grow with your work,
-without having to fit your ideas into a rigid framework.
-StepUp is therefore ideal for workflows that are less structured than software builds,
+This makes StepUp well suited to workflows that cannot be fully specified before they run,
 such as those that produce scientific publications or datasets.
 <!-- snipwise.md END abstract -->
 
-This is the documentation for StepUp Core, the basic framework for StepUp,
-without any domain-specific extensions.
+## In a Nutshell
+
+The following small `plan.py` illustrates a few key features of StepUp:
+
+```python
+#!/usr/bin/env python3
+
+# StepUp Core provides functions to define the workflow.
+from stepup.core.api import glob, run, shq, static
+
+# Declare static files, which are provided by you, not built by other steps.
+static("plot.py", "data/")
+
+# Define plotting steps that will run in parallel, one for each CSV in data/.
+# Glob patterns are tracked, so adding matching CSVs later will rerun the plan.
+paths_png = []
+for path_csv in glob("data/*.csv"):
+    path_png = f"plots/{path_csv.stem}.png"
+    # Quote one or more files with shq()
+    run(f"./plot.py {shq(path_csv)} {shq(path_png)}", inp=path_csv, out=path_png)
+    paths_png.append(path_png)
+
+# Pack all plots into a single archive, which will wait for all plots to complete.
+run(f"tar -czf plots.tar.gz {shq(paths_png)}", inp=paths_png, out="plots.tar.gz")
+```
+
+Execute `chmod +x plan.py plot.py` once and then `stepup build`
+(or its shorthand `sb`) to run the workflow.
+
+Adding, removing or changing CSV files in `data/`, followed by a second `sb`
+will (re)run appropriate steps and clean up outdated outputs.
+Because the plotting commands start with `./plot.py`,
+StepUp makes `plot.py` an input of these steps,
+so the next `sb` after a change to `plot.py` reruns them.
+The file `plots.tar.gz` will always contain the latest plots.
+
+## Core Versus Extensions
+
+This is the documentation for StepUp Core, the basic framework for StepUp.
 Domain-specific features are implemented in extension packages:
 
 - [StepUp Data](https://reproducible-reporting.github.io/stepup-data/)
@@ -40,6 +75,35 @@ Domain-specific features are implemented in extension packages:
   builds scientific documents, such as papers, presentations and theses,
   from LaTeX, Typst and Markdown sources, figures, PDF files and BibTeX databases.
 
+To try StepUp, follow the [installation instructions](installation.md)
+and the [Getting Started](getting_started/introduction.md) tutorial.
+
+## When to Use StepUp?
+
+Many build and workflow tools overlap with StepUp, so whether it fits depends on what you need.
+StepUp sits between build tools, such as Make and Ninja,
+and workflow tools, such as Snakemake and Nextflow.
+It is a good fit if you want either:
+
+- a **build tool** with features more typical of workflow tools, such as
+  dynamic workflows, advanced scheduling, file hashing, or automatic cleanup; or
+- a **workflow tool** with features more typical of build tools, such as
+  complex dependencies, pattern matching, or incremental building.
+
+A few use cases are out of scope by design:
+
+- **Very short steps (a few milliseconds each).**
+  The overhead of scheduling, file hashing, and process execution adds up.
+  Workflow tools built on long-running worker processes or threads are faster here,
+  but risk carrying side effects from one step to the next,
+  whereas StepUp starts or forks a new process for each step.
+- **Huge graphs (hundreds of thousands of steps or more).**
+  StepUp's SQLite storage overhead becomes significant.
+  A pure in-memory graph (with specialized data structures)
+  can handle larger workflows more efficiently,
+  at the cost of giving up the persistent workflow state
+  that lets StepUp resume an interrupted build.
+
 ## Quick Visual Impression of StepUp
 
 <script src="https://asciinema.org/a/pJXDBvCXT9ndHDuo.js" id="asciicast-pJXDBvCXT9ndHDuo" async="true"></script>
@@ -49,10 +113,10 @@ Domain-specific features are implemented in extension packages:
 A real-world example of StepUp is the
 [AutoCorrelation Integral Drill (ACID) dataset](https://github.com/molmod/acid).
 This project uses a StepUp workflow to regenerate a 43 GB collection of 15360 synthetic
-time series used to benchmark algorithms that compute the autocorrelation integral.
+test cases of time series used to benchmark algorithms that compute the autocorrelation integral.
 The workflows generate the dataset, validate it and upload it to Zenodo.
 
-## Why Was StepUp Created?
+## What Makes StepUp Different?
 
 StepUp is a [greenfield project](https://en.wikipedia.org/wiki/Greenfield_project)
 inspired by similar tools, such as
@@ -96,24 +160,24 @@ one cannot know in advance whether these generated TeX files will reference addi
 e.g., figures.
 In such cases, it is natural to determine all inputs of a LaTeX document on the fly
 instead of doing so in advance.
-(StepUp RepRep's predecessor,
+(StepUp's predecessor,
 [RepRepBuild](https://github.com/reproducible-reporting/reprepbuild),
 generated build instructions for
 [Ninja](https://ninja-build.org/)
 and addressed this problem with an elaborate generator rule.)
 
 StepUp overcomes such difficulties by taking a different approach.
-The `stepup` command starts a background process that can receive build steps
-from any step in the build process, via Remote Procedure Calls (RPCs).
-It uses this information to extend its workflow,
-which is internally represented as a partial directed acyclic graph.
-This process is bootstrapped by an initial `plan.py` script containing the first RPC calls.
+When you run `stepup build`, StepUp first runs your `plan.py` as a step,
+which defines the next steps.
+While the build runs, any step can send new steps and dependencies to StepUp,
+which adds them to the workflow.
 Each build step can use intermediate results to add new information to the workflow.
 Steps can even be added rather late in the build, if this is necessary to correctly define them.
 
 The program [tup](https://gittup.org/tup/) deserves a special mention in this brief review.
 StepUp's algorithm for rebuilding steps (in response to changed inputs) resembles that of tup.
-Tup traverses *up*wards through the dependency graph, and StepUp adopted this pattern.
+Both programs traverse *up*wards through the dependency graph:
+from changed inputs up to the terminal output nodes.
 The "Up" part of StepUp's name acknowledges this source of inspiration,
 while "Step" reflects how StepUp defines operations as individual *steps*.
 
@@ -122,12 +186,14 @@ while "Step" reflects how StepUp defines operations as individual *steps*.
 - 🐍 **Python Scripting:**
   Build scripts are written in Python (in so-called `plan.py` files),
   instead of introducing a new domain-specific language (DSL).
+  The steps themselves can run any program or shell command.
 
 - 🕸️ **Partial Directed Acyclic Graph (PDAG) Execution:**
   StepUp supports execution of partially known DAGs, similar to [tup](https://gittup.org/tup).
   Execution can begin before the complete workflow graph is defined.
-  Similarly, the cost of an incremental build is proportional to
-  the number of steps that need to be rebuilt, not the total number of steps in the workflow.
+  In interactive mode,
+  the cost of a rebuild is proportional to the number of steps that need to be rebuilt,
+  not the total number of steps in the workflow.
 
 - 🔄 **Dynamic Workflows:**
   StepUp makes no distinction between the generation and execution of the workflow.
@@ -139,7 +205,8 @@ while "Step" reflects how StepUp defines operations as individual *steps*.
   until its dependencies are built by other steps.
 
 - 🗓️ **Advanced Scheduling:**
-  StepUp can schedule steps in parallel to prioritize steps that are on the critical path of the workflow.
+  StepUp runs steps in parallel
+  and gives priority to steps on the critical path of the workflow.
   In addition, one can define resources and resource limits for steps,
   which StepUp will respect when scheduling.
   For instance, this can be used to limit the number of concurrent steps using a GPU.
@@ -153,11 +220,10 @@ while "Step" reflects how StepUp defines operations as individual *steps*.
   This makes it easy to understand and debug how a workflow is wired together.
 
 - 👁️ **Watching File Changes:**
-  StepUp always runs background processes (a director and a step executor) to execute steps,
-  and a terminal frontend to control or interrupt the build.
-  The director starts with a *build phase* to execute steps in parallel until the build is complete.
-  When StepUp completes the build, it can switch to a *watch phase* to register file changes.
-  When the user requests a rerun, it knows exactly which part of the DAG needs to be rebuilt.
+  In [interactive mode](getting_started/interactive_usage.md),
+  StepUp keeps watching your files after the build is complete.
+  When you rebuild, with a keypress or automatically after a change,
+  it knows exactly which part of the DAG needs to be rebuilt.
   This allows efficient edit-build iterations to incrementally build and refine a project.
 
 - 💻 **Cross-Platform:**
@@ -172,19 +238,25 @@ while "Step" reflects how StepUp defines operations as individual *steps*.
   Old outputs are *automatically removed*
   when the steps creating those files are removed from the workflow.
   This cleanup is only performed after a complete and successful build.
+  Static files are never removed, and the cleanup can be postponed,
+  as explained in [Automatic Cleaning](getting_started/automatic_cleaning.md).
 
 - ⏳ **Progress Bar:**
   The StepUp terminal user interface provides easy-to-follow *progress* information.
 
 - 📥 **Input Declaration:**
-  A file must either be declared *static* (user-provided) or *built* (created by a step)
-  before it can be used as input for steps.
-  Static declarations are uncommon in other build tools and
-  allow StepUp to correctly execute steps with partial knowledge of the workflow.
+  Every input file must first be declared as *static*, which means you provide it,
+  or as *built*, which means a step creates it.
+  Static declarations are uncommon in other build tools.
+  They let StepUp tell a missing source file from an output that is not built yet,
+  so it can correctly execute steps with partial knowledge of the workflow.
+  Many static files can be declared at once with
+  [patterns](getting_started/static_patterns.md).
 
 - 🔑 **File Hashing:**
-  If a step's input files have changed, a *file hash* is used to determine whether the file
-  is different from a previous run before the step is re-run.
+  When the modification time or the size of an input file has changed,
+  StepUp compares its *file hash* with that of the previous run,
+  and reruns the step only when the contents or permissions differ.
   This prevents unnecessary step executions in two common scenarios:
 
     - A file is changed and then reverted to its original state.
@@ -195,31 +267,8 @@ while "Step" reflects how StepUp defines operations as individual *steps*.
   so that they are flagged for re-execution after the variables change.
 
 - 🧩 **Pattern Matching:**
-  Rich pattern-matching rules make it easy to multiplex a step over multiple similar inputs.
+  Rich pattern-matching rules make it easy to run the same step on many similar input files.
 
 - 💾 **Optional Outputs:**
   Steps *do not need to have output files*.
   They will be rerun if inputs have changed since the last run.
-
-## When to Use StepUp?
-
-Many build and workflow tools overlap with StepUp, so whether it fits depends on what you need.
-StepUp sits between the two categories, and is a good fit if you want either:
-
-- a **build tool** with features more typical of workflow tools, such as
-  dynamic workflows, advanced scheduling, file hashing, rich metadata, or automatic cleanup; or
-- a **workflow tool** with features more typical of build tools, such as
-  complex dependencies, pattern matching, or incremental building.
-
-A few use cases are out of scope by design:
-
-- **Very short steps (a few milliseconds each).**
-  The overhead of scheduling, file hashing, and process execution adds up.
-  Workflow tools built on long-running pilot processes or threads are faster here,
-  but risk carrying side effects from one step to the next,
-  whereas StepUp prioritizes robustness and correctness.
-- **Huge graphs (hundreds of thousands of steps or more).**
-  StepUp's SQLite storage overhead becomes significant.
-  A pure in-memory graph (with specialized data structures)
-  can handle larger workflows more efficiently,
-  at the cost of giving up the crash recovery that SQLite provides.

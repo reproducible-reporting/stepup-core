@@ -53,7 +53,7 @@ PLAN: Frame = ("__main__", "./plan.py", "main")
 WORK: Frame = ("__main__", "./work.py", "compute")
 API: Frame = ("stepup.core.api", "stepup/core/api.py", "copy")
 CALL: Frame = ("stepup.core.call", "stepup/core/call.py", "driver")
-EXTENSION: Frame = ("stepup.reprep.api", "stepup/reprep/api.py", "compile_latex")
+EXTENSION: Frame = ("stepup.report.api", "stepup/report/api.py", "compile_latex")
 
 
 def _spoof_call(module: str, filename: str, name: str, call_next: Callable) -> Callable:
@@ -168,7 +168,7 @@ def test_keep_frames_drops_stepup_frames_of_a_usage_error():
 
 
 def test_keep_frames_drops_extension_frames_of_a_usage_error():
-    """The top-level package decides, so extensions like `stepup.reprep` are covered too."""
+    """The top-level package decides, so extensions like `stepup.report` are covered too."""
     exc = _raise_through([PLAN, EXTENSION, API], CyclicError("cycle"))
     keep, _ = _keep_frames(exc)
     assert keep == [True, False, False]

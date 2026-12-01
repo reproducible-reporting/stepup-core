@@ -9,13 +9,11 @@ abstract: >-
   StepUp is a dynamic build tool for workflows written in Python.
   Like Make,
   it reruns only the steps whose inputs have changed.
-  Unlike most build tools, StepUp starts executing steps with only partial knowledge of the workflow.
-  A platform-independent plan.py script defines the initial steps,
-  and while the workflow runs, any step can add more steps and dependencies,
+  Unlike most build tools, StepUp starts executing steps before the workflow is fully known.
+  The first steps are defined in a plan.py script.
+  While the workflow runs, any step can define more steps and dependencies,
   based on the outputs built so far.
-  Workflows can thus grow with your work,
-  without having to fit your ideas into a rigid framework.
-  StepUp is therefore ideal for workflows that are less structured than software builds,
+  This makes StepUp well suited to workflows that cannot be fully specified before they run,
   such as those that produce scientific publications or datasets.
 authors:
   - family-names: Verstraelen

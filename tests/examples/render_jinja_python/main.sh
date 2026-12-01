@@ -18,4 +18,4 @@ wait
 [[ -f template.md ]] || exit 1
 [[ -f variables.py ]] || exit 1
 [[ -f rendered.md ]] || exit 1
-grep RepRep rendered.md
+grep StepUp rendered.md

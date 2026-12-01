@@ -19,7 +19,7 @@ All API functions that create a step by calling the [`step()`][stepup.core.api.s
 also return the [`StepInfo`][stepup.core.stepinfo.StepInfo] object.
 
 Especially for higher-level API functions that create more advanced steps,
-such as the ones in [StepUp RepRep](https://reproducible-reporting.github.io/stepup-reprep/),
+such as the ones in [StepUp Report](https://reproducible-reporting.github.io/stepup-report/),
 it can be convenient to access the paths constructed inside the API function
 instead of reconstructing them manually in your `plan.py` script.
 

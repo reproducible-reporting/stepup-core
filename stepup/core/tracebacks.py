@@ -230,7 +230,7 @@ def _is_stepup_frame(frame: types.FrameType) -> bool:
     """Test whether a frame belongs to StepUp or one of its extensions.
 
     The module name is used instead of the file name, because it is exact
-    and covers extension packages such as `stepup.reprep` without special-casing.
+    and covers extension packages such as `stepup.report` without special-casing.
     """
     module_name = frame.f_globals.get("__name__")
     return module_name is not None and module_name.partition(".")[0] == "stepup"

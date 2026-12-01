@@ -17,7 +17,8 @@ A "resource" is a named quantity that limits how many steps can run concurrently
 in cases where full parallelization would be counterproductive:
 
 1. Some programs behave poorly (have bugs) when multiple instances are running in parallel.
-   Here are a few examples encountered (and now also resolved) in the development of StepUp RepRep:
+   Here are a few examples encountered (and now also resolved) in the development of
+   [StepUp Report](https://reproducible-reporting.github.io/stepup-report/):
 
     - [Inkscape/issue4716](https://gitlab.com/inkscape/inkscape/-/issues/4716)
 

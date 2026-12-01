@@ -42,7 +42,7 @@ Description for Asciinema recording:
 A demonstration of the interactive use of StepUp in a template repository.
 
 - First, StepUp is started with 4 parallel jobs.
-  It is used to complete the steps in the RepRep publication template from scratch.
+  It is used to complete the steps in the publication template from scratch.
 - After the build has completed, the file `generate.py` is modified,
   whose output is used in a matplotlib plot created by `plot.py`,
   whose output is included in a LaTeX document, etc.
@@ -52,10 +52,10 @@ A demonstration of the interactive use of StepUp in a template repository.
   that are (indirectly) affected by the change in `generate.py`.
 - Finally, the user presses `q` to exit StepUp.
 
-See [StepUp RepRep documentation](https://reproducible-reporting.github.io/stepup-reprep/)
+See [StepUp Report documentation](https://reproducible-reporting.github.io/stepup-report/)
 for more details.
 
-(This recording was created with StepUp Core 4.0.0 and StepUp RepRep 4.0.0)
+(This recording was created with StepUp Core 4.0.0 and StepUp Report 4.0.0)
 ```
 
 Online recordings:
