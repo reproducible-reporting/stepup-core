@@ -823,7 +823,7 @@ def _raise_if_recheck_offline(step_label: str, env_deps: Collection[str]) -> Non
         raise GraphError(
             f"Step {step_label} runs at every start, so it cannot depend on STEPUP_BUILD_OFFLINE, "
             "because it would then also run at the first start offline. "
-            "Call is_offline() without do_amend=True in such a step."
+            "Call is_offline() without `do_amend=True` in such a step."
         )
 
 
@@ -2278,7 +2278,7 @@ class Workflow(Trellis):
         _raise_if_dir_inputs(inp_paths)
         if env_overrides is not None and not set(env_deps).isdisjoint(env_overrides):
             raise GraphError(
-                "Variable(s) cannot be both an env dependency and a env_overrides override: "
+                "Variable(s) cannot be both an `env` dependency and an `env_overrides` value: "
                 + ", ".join(sorted(set(env_deps) & set(env_overrides)))
             )
         if env_overrides is not None:

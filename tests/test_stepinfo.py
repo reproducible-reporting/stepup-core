@@ -91,9 +91,9 @@ def test_step_info_normalizes_abs_workdir(project: Path):
 
 
 def test_step_info_rejects_relative_abs_workdir():
-    with pytest.raises(ValueError, match="abs_workdir must be an absolute path"):
+    with pytest.raises(ValueError, match="`abs_workdir` must be an absolute path"):
         StepInfo(abs_workdir="sub")
-    with pytest.raises(ValueError, match="abs_workdir must be an absolute path"):
+    with pytest.raises(ValueError, match="`abs_workdir` must be an absolute path"):
         StepInfo("cat a.txt", ["a.txt"], [], [], [], ".")
 
 

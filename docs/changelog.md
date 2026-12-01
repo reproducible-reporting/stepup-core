@@ -114,6 +114,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   when there is not exactly one match.
   `StepUpError` is a subclass of `ValueError`.
   Like any `UsageError`, these errors are reported without a traceback.
+- Error messages write the name of an argument in backticks,
+  e.g. "`optional` and `planning` are mutually exclusive",
+  and some of them now quote the offending value.
+  Update code that matches the text of these messages.
 
 ### Removed
 

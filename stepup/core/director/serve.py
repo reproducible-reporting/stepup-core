@@ -131,7 +131,7 @@ class ServeConfig:
         if self.njob < 1:
             raise ValueError(f"Number of parallel tasks must be strictly positive, got {self.njob}")
         if self.watch_first and not self.do_watch:
-            raise ValueError("watch_first cannot be set without do_watch.")
+            raise ValueError("`watch_first` cannot be set without `do_watch`.")
 
     @classmethod
     def from_args(cls, args: argparse.Namespace, njob: int) -> "ServeConfig":

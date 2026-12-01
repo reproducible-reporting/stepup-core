@@ -1123,7 +1123,7 @@ class Step(Node):
                 "(SELECT sink AS node, i AS idep FROM dependency WHERE source = :node)"
             )
         else:
-            raise ValueError(f"Unrecognized relation argument: '{relation}'")
+            raise ValueError(f"Unrecognized `relation` argument: {relation!r}")
         join = "JOIN node ON node.i = relevant.node JOIN file ON file.node = relevant.node"
         fields = [
             "label",

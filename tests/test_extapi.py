@@ -226,7 +226,7 @@ def test_record_subprocess_no_director(monkeypatch):
 def test_record_subprocess_no_director_still_checks_streams(monkeypatch):
     """A stream of an unsupported type is rejected, even without a director to record to."""
     monkeypatch.setattr(api, "get_job_i", lambda: -1)
-    with pytest.raises(TypeError, match="stream must be str, bytes, or None"):
+    with pytest.raises(TypeError, match="`stream` must be str, bytes, or None"):
         record_subprocess("echo hi", 0, stdout=42)
 
 
@@ -418,5 +418,5 @@ def test_stream_for_record_bytes():
 
 def test_stream_for_record_wrong_type():
     """_stream_for_record rejects a stream that is neither str, bytes nor None."""
-    with pytest.raises(TypeError, match="stream must be str, bytes, or None"):
+    with pytest.raises(TypeError, match="`stream` must be str, bytes, or None"):
         _stream_for_record(42)

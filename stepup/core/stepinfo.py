@@ -42,7 +42,7 @@ def _normalize_path(path: StrPath) -> Path:
 
 def _check_absolute(_instance, attribute: attrs.Attribute, value: Path):
     if not value.isabs():
-        raise ValueError(f"{attribute.name} must be an absolute path, got: {value}")
+        raise ValueError(f"`{attribute.name}` must be an absolute path, got: {str(value)!r}")
 
 
 @attrs.define

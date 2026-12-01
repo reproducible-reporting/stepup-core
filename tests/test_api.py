@@ -335,14 +335,16 @@ def test_prepare_run_command_shell_env_assignment_with_slash_value(command, exe)
 def test_prepare_run_command_unbalanced_quotes(shell):
     # Regression test: unparsable shell-quoting must raise a clear ValueError,
     # not propagate a bare shlex exception or silently fall back to whitespace-splitting.
-    with pytest.raises(ValueError, match="Cannot parse command to detect the executable"):
+    with pytest.raises(ValueError, match="Cannot parse `command` to detect the executable"):
         _prepare_run_command(
             './script.py --title="Unbalanced', shell=shell, need_relative_exe=False
         )
 
 
 def test_step_env_overrides_overlap_with_env():
-    with pytest.raises(ValueError, match="cannot be both an env dependency and an env_overrides"):
+    with pytest.raises(
+        ValueError, match="cannot be both an `env` dependency and an `env_overrides`"
+    ):
         step("./script.py", env=["FOO"], env_overrides={"FOO": "bar"})
 
 
@@ -352,32 +354,32 @@ def test_step_env_overrides_reserved_name():
 
 
 def test_step_negative_duration():
-    with pytest.raises(ValueError, match="Invalid duration"):
+    with pytest.raises(ValueError, match="Invalid `duration`"):
         step("./script.py", duration=-1.0)
 
 
 def test_step_nan_duration():
-    with pytest.raises(ValueError, match="Invalid duration"):
+    with pytest.raises(ValueError, match="Invalid `duration`"):
         step("./script.py", duration=float("nan"))
 
 
 def test_step_inf_duration():
-    with pytest.raises(ValueError, match="Invalid duration"):
+    with pytest.raises(ValueError, match="Invalid `duration`"):
         step("./script.py", duration=float("inf"))
 
 
 def test_step_bool_duration():
-    with pytest.raises(ValueError, match="Invalid duration"):
+    with pytest.raises(ValueError, match="Invalid `duration`"):
         step("./script.py", duration=True)
 
 
 def test_step_bool_resource_quantity():
-    with pytest.raises(ValueError, match="Invalid quantity"):
+    with pytest.raises(ValueError, match="Invalid quantity in `resources`"):
         step("./script.py", resources={"gpu": True})
 
 
 def test_step_resources_wrong_type():
-    with pytest.raises(StepUpError, match="resources argument"):
+    with pytest.raises(StepUpError, match="`resources` must be"):
         step("./script.py", resources=["gpu"])
 
 
@@ -1438,7 +1440,9 @@ def test_step_env_sorted_and_deduplicated(define_step_client):
 
 
 def test_step_recheck_env_overrides_overlap():
-    with pytest.raises(StepUpError, match="cannot be both an env dependency and an env_overrides"):
+    with pytest.raises(
+        StepUpError, match="cannot be both an `env` dependency and an `env_overrides`"
+    ):
         step("./script.py", recheck=True, env_overrides={"STEPUP_STARTUP_I": "1"})
 
 

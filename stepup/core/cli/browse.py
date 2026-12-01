@@ -458,9 +458,9 @@ class GraphServer(BaseHTTPRequestHandler):
 
     def _node(self, env, args: dict[str, list[str]]) -> Iterator[str]:
         if "i" not in args or len(args["i"]) != 1:
-            raise ValueError("Node ID 'i' must be provided exactly once.")
+            raise ValueError("Node ID `i` must be provided exactly once.")
         if not args["i"][0].isdigit():
-            raise ValueError("Node ID 'i' must be an integer.")
+            raise ValueError("Node ID `i` must be an integer.")
         node_i = int(args["i"][0])
         (kind, label, creator_i, detached) = self.con.execute(
             "SELECT kind, label, creator, detached FROM node WHERE i = ?", (node_i,)

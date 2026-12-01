@@ -338,13 +338,13 @@ def apply_affixes(path: StrPath, leading: str, trailing: str) -> Path:
     path = coerce_str(path)
     if leading != "":
         if leading != "./":
-            raise PathError(f"Leading affix must be one of '' or './', got '{leading}'")
+            raise PathError(f"`leading` must be '' or './', got {leading!r}")
         if path.startswith(("/", "./")):
             raise PathError(f"Path already has a leading slash: {path}")
         path = leading + path
     if trailing != "":
         if trailing != "/":
-            raise PathError(f"Trailing affix must be '' or '/', got '{trailing}'")
+            raise PathError(f"`trailing` must be '' or '/', got {trailing!r}")
         if path.endswith("/"):
             raise PathError(f"Path already has a trailing slash: {path}")
         path = path + trailing
@@ -728,7 +728,7 @@ def dir_range_upper(parent: str) -> str:
     # that sorts (byte-wise) just past every label starting with `parent`,
     # so a SQL query can use it as a bound parameter instead of concatenating strings per row.
     if not parent.endswith("/"):
-        raise ValueError("Trailing slash expected to compute path range upper bound")
+        raise ValueError(f"`parent` must end with a trailing slash, got: {str(parent)!r}")
     return parent[:-1] + "0"
 
 
@@ -745,6 +745,6 @@ def format_local_executable(executable: StrPath) -> str:
     """
     executable = coerce_path(executable)
     if executable.isabs():
-        raise PathError(f"Executable is not a relative path: {executable}")
+        raise PathError(f"`executable` must be a relative path, got: {str(executable)!r}")
     relative = executable if executable.startswith(("./", "../")) else "." / executable
     return shlex.quote(relative)

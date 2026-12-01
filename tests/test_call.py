@@ -187,7 +187,7 @@ def test_unexpected_kwargs_raises_error():
         pass
 
     args = argparse.Namespace(function="fn", json_inp='{"x": 1, "z": 99}', path_inp=None)
-    with pytest.raises(TypeError, match=r"unexpected arguments.*z"):
+    with pytest.raises(TypeError, match=r"unexpected arguments.*`z`"):
         _dispatch("s.py", {"fn": fn}, args)
 
 
@@ -452,7 +452,7 @@ def test_planning_true(captured):
 
 
 def test_optional_and_planning_raises(captured):
-    with pytest.raises(ValueError, match="mutually exclusive"):
+    with pytest.raises(ValueError, match="`optional` and `planning` are mutually exclusive"):
         call("./s.py", "fn", optional=True, planning=True)
     assert len(captured) == 0
 

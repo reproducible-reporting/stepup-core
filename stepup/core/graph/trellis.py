@@ -464,7 +464,7 @@ class Node:
         if not self.is_detached():
             raise ValueError("Node.reattach can only be called on a detached node.")
         if not isinstance(new_creator, Node):
-            raise TypeError(f"Argument new_creator must be a Node, got {type(new_creator)}")
+            raise TypeError(f"`new_creator` must be a Node, got {type(new_creator)}")
         detached = new_creator.is_detached()
         old_creator, old_creator_detached = self.creator_and_detached()
         self.db.execute(
@@ -844,11 +844,11 @@ class Trellis:
         """
         # Sanity checking
         if not isinstance(node_type, type):
-            raise TypeError(f"Argument node_type must be a type, got {node_type}")
+            raise TypeError(f"`node_type` must be a type, got {node_type}")
         if not issubclass(node_type, Node):
-            raise TypeError(f"Argument node_type must be a subclass of Node, got {node_type}")
+            raise TypeError(f"`node_type` must be a subclass of Node, got {node_type}")
         if not (isinstance(creator, Node) or creator is None):
-            raise TypeError(f"Argument creator must be a Node or None, got {type(creator)}")
+            raise TypeError(f"`creator` must be a Node or None, got {type(creator)}")
         label = node_type.adjust_label(label, **kwargs)
 
         node, detached = self.find_and_detached(node_type, label)

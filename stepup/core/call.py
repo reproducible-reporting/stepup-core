@@ -99,7 +99,7 @@ def _dispatch(script_path: str, obj: dict[str, Any], args: argparse.Namespace) -
         if extra:
             raise TypeError(
                 f"{script_path}: function '{fn.__name__}' received unexpected arguments: "
-                + ", ".join(sorted(extra))
+                + ", ".join(f"`{name}`" for name in sorted(extra))
             )
         filtered = {k: v for k, v in all_kwargs.items() if k in sig.parameters}
         fn(**_structure_kwargs(filtered, hints, script_path))
@@ -119,7 +119,7 @@ def _structure_kwargs(
                 result[k] = json_converter.structure(v, ann)
             except Exception as exc:
                 raise TypeError(
-                    f"{script_path}: argument '{k}' expected {ann}, got {type(v).__name__}: {v!r}"
+                    f"{script_path}: argument `{k}` expected {ann}, got {type(v).__name__}: {v!r}"
                 ) from exc
     return result
 
