@@ -435,8 +435,15 @@ def test_render_jinja_wrong_type(args, match):
 
 
 def test_render_jinja_too_few_args():
-    with pytest.raises(TypeError, match="At least three positional arguments"):
-        render_jinja("doc.tex", "out.txt")
+    with pytest.raises(TypeError, match="At least two positional arguments"):
+        render_jinja("doc.tex")
+
+
+@pytest.mark.parametrize("args", [("t.txt", "o.txt"), ("t.txt", {}, "o.txt")])
+def test_render_jinja_without_variables(captured_step_kwargs, args):
+    render_jinja(*args)
+    assert captured_step_kwargs[-1]["command"] == "sc-render-jinja t.txt o.txt"
+    assert captured_step_kwargs[-1]["inp"] == ["t.txt"]
 
 
 def test_render_jinja_variables_unsupported_extension(captured_step_kwargs):

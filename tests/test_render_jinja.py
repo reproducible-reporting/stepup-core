@@ -91,6 +91,12 @@ def test_main_dest_file(template_dir: Path):
     assert Path("out/hello.txt").read_text(encoding="utf-8") == "Hello Alice!\n"
 
 
+def test_main_without_variables(template_dir: Path):
+    Path("static.txt").write_text("No {{ 'variables' }} here.\n", encoding="utf-8")
+    main(["static.txt", "out/static.txt"])
+    assert Path("out/static.txt").read_text(encoding="utf-8") == "No variables here.\n"
+
+
 def test_main_dest_directory(template_dir: Path):
     main(["template.txt", "variables.json", "out/"])
     assert Path("out/template.txt").read_text(encoding="utf-8") == "Hello Alice!\n"

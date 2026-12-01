@@ -2012,7 +2012,8 @@ def render_jinja(
     ----------
     args
         The first argument is the path to the template file.
-        All the following positional arguments can be one of two types:
+        The arguments between the template and the destination are optional,
+        and each of them can be one of two types:
 
         - Paths to Python, JSON, TOML or YAML files with variable definitions.
           Variables defined in later files take precedence.
@@ -2045,14 +2046,13 @@ def render_jinja(
         When the first argument is not a path to a template,
         when the last argument is not a path to a destination,
         when any of the variable arguments is neither a path nor a dictionary,
-        when `mode` is not one of `'auto'`, `'plain'`, or `'latex'`,
-        or when no variables are given, neither as a file nor as a dictionary.
+        or when `mode` is not one of `'auto'`, `'plain'`, or `'latex'`.
     PathError
         When a file with variables does not have a `.json`, `.toml`, `.yaml`,
         `.yml`, or `.py` extension,
         or when the output is the template itself.
     TypeError
-        When fewer than three positional arguments are given.
+        When fewer than two positional arguments are given.
 
     Notes
     -----
@@ -2063,10 +2063,9 @@ def render_jinja(
     at the time this function is called, not when the template is actually rendered.
     """
     # Parse the positional arguments
-    if len(args) < 3:
+    if len(args) < 2:
         raise TypeError(
-            "At least three positional arguments must be given: "
-            "the template, at least one file or dict with variables, and the destination."
+            "At least two positional arguments must be given: the template and the destination."
         )
     path_template = args[0]
     if not isinstance(path_template, (str, os.PathLike)):
@@ -2088,11 +2087,6 @@ def render_jinja(
     if mode not in RENDER_JINJA_MODES:
         modes = ", ".join(repr(known) for known in RENDER_JINJA_MODES)
         raise StepUpError(f"`mode` must be one of {modes}, got {mode!r}.")
-    if len(paths_variables) == 0 and len(variables) == 0:
-        raise StepUpError(
-            "The variables arguments must include a file or a non-empty dictionary, "
-            "got only empty dictionaries."
-        )
     with subs_env_vars() as subs_env:
         su_path_template = subs_env(path_template)
         su_paths_variables = [subs_env(path) for path in paths_variables]

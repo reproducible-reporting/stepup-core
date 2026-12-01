@@ -146,6 +146,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   instead of defining a step that fails when it runs.
   `sc-render-jinja` checks the extensions before it reads any variables file,
   and its message names the positional argument `variables`.
+- `render_jinja()` accepts a template without variables, e.g. `render_jinja("t.txt", "o.txt")`,
+  as `sc-render-jinja` already did.
+  It used to raise a `TypeError` for two positional arguments,
+  and a `StepUpError` when all variables arguments were empty dictionaries.
 - **Breaking:** The deprecated `driver()` in `stepup.core.script` raises a `StepUpError`
   for a mistake in the script that it runs,
   e.g. an `info` that is not callable or an `inp` that is not a list of strings.
