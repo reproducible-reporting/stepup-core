@@ -107,6 +107,11 @@ def test_empty_pattern_to_regex():
         convert_nglob_to_regex("")
 
 
+def test_invalid_bracket_range_to_regex():
+    with pytest.raises(StepUpError, match=r"Invalid bracket wildcard \[z-a\] in x\[z-a\]\.txt"):
+        convert_nglob_to_regex("x[z-a].txt")
+
+
 def test_named_glob_simple(tmpdir):
     pattern = "path/${*prefix}/foo*/${*prefix}-main.txt"
     ng = NamedGlob(pattern, {})
@@ -352,6 +357,9 @@ class ConversionCase:
     sqlite_glob: str = attrs.field()
     """The expected result of `convert_nglob_to_sqlite_glob(pattern)`."""
 
+    glob: str = attrs.field()
+    """The expected result of `convert_nglob_to_glob(pattern, subs)`."""
+
     matches: tuple[str, ...] = attrs.field(converter=tuple, validator=attrs.validators.min_len(1))
     """Paths matched by the pattern, which both conversions must match."""
 
@@ -362,16 +370,20 @@ class ConversionCase:
     """The substitutions of the named wildcards."""
 
 
-# Every case lists the expected result of both conversions,
-# so that a feature added to one conversion cannot go unnoticed in the other.
-# The SQLite pattern is a prefilter, which may match more than the regex,
+# Every case lists the expected result of all conversions,
+# so that a feature added to one conversion cannot go unnoticed in the others.
+# The regex decides which paths match.
+# The SQLite pattern and the glob pattern only select candidates, which may be more,
 # so the rejected paths are only tested against the regex.
 CONVERSION_CASES = [
     # Literal text
-    ConversionCase("data.txt", r"data\.txt", "data.txt", ["data.txt"], ["data.txt/", "dataxtxt"]),
+    ConversionCase(
+        "data.txt", r"data\.txt", "data.txt", "data.txt", ["data.txt"], ["data.txt/", "dataxtxt"]
+    ),
     ConversionCase(
         "odd[name/x*.txt",
         r"odd\[name/x[^/]*\.txt",
+        "odd[[]name/x*.txt",
         "odd[[]name/x*.txt",
         ["odd[name/x.txt", "odd[name/xy.txt"],
         ["oddname/x.txt"],
@@ -380,20 +392,34 @@ CONVERSION_CASES = [
         "odd[name/*",
         r"odd\[name/[^/]+/?",
         "odd[[]name/*",
+        "odd[[]name/*",
         ["odd[name/x", "odd[name/x/"],
         ["odd[name/", "odd[name/x/y"],
     ),
-    ConversionCase("odd]name/x.txt", r"odd\]name/x\.txt", "odd]name/x.txt", ["odd]name/x.txt"]),
+    ConversionCase(
+        "odd]name/x.txt",
+        r"odd\]name/x\.txt",
+        "odd]name/x.txt",
+        "odd]name/x.txt",
+        ["odd]name/x.txt"],
+    ),
     # Anonymous single-component wildcards
-    ConversionCase("*", r"[^/]*/?", "*", ["x", "x/"], ["x/y"]),
-    ConversionCase("*.txt", r"[^/]*\.txt", "*.txt", ["a.txt", ".txt"], ["sub/a.txt"]),
-    ConversionCase("sub/*", r"sub/[^/]+/?", "sub/*", ["sub/x", "sub/x/"], ["sub/", "sub/x/y"]),
-    ConversionCase("sub/*/", r"sub/[^/]+/", "sub/*/", ["sub/x/"], ["sub/x", "sub//"]),
-    ConversionCase("data**", r"data[^/]*/?", "data*", ["data", "dataxy", "dataxy/"], ["data/x"]),
-    ConversionCase("ch??.md", r"ch[^/][^/]\.md", "ch??.md", ["chab.md"], ["cha.md", "cha/.md"]),
+    ConversionCase("*", r"[^/]*/?", "*", "*", ["x", "x/"], ["x/y"]),
+    ConversionCase("*.txt", r"[^/]*\.txt", "*.txt", "*.txt", ["a.txt", ".txt"], ["sub/a.txt"]),
+    ConversionCase(
+        "sub/*", r"sub/[^/]+/?", "sub/*", "sub/*", ["sub/x", "sub/x/"], ["sub/", "sub/x/y"]
+    ),
+    ConversionCase("sub/*/", r"sub/[^/]+/", "sub/*/", "sub/*/", ["sub/x/"], ["sub/x", "sub//"]),
+    ConversionCase(
+        "data**", r"data[^/]*/?", "data*", "data*", ["data", "dataxy", "dataxy/"], ["data/x"]
+    ),
+    ConversionCase(
+        "ch??.md", r"ch[^/][^/]\.md", "ch??.md", "ch??.md", ["chab.md"], ["cha.md", "cha/.md"]
+    ),
     ConversionCase(
         "sub/?/*.txt",
         r"sub/[^/]/[^/]*\.txt",
+        "sub/?/*.txt",
         "sub/?/*.txt",
         ["sub/a/x.txt"],
         ["sub/ab/x.txt", "sub/a/b/x.txt"],
@@ -401,43 +427,75 @@ CONVERSION_CASES = [
     # Bracket wildcards
     ConversionCase(
         "ch[abc]/[!abc].md",
-        r"ch[abc]/[^abc]\.md",
+        r"ch[abc]/[^/abc]\.md",
         "ch?/?.md",
+        "ch[abc]/[!abc].md",
         ["cha/z.md"],
         ["chz/z.md", "cha/a.md"],
     ),
     ConversionCase(
-        "sub/[abd]/a.txt", r"sub/[abd]/a\.txt", "sub/?/a.txt", ["sub/d/a.txt"], ["sub/c/a.txt"]
+        "sub/[abd]/a.txt",
+        r"sub/[abd]/a\.txt",
+        "sub/?/a.txt",
+        "sub/[abd]/a.txt",
+        ["sub/d/a.txt"],
+        ["sub/c/a.txt"],
     ),
     ConversionCase(
         "sub/[!c]/*.txt",
-        r"sub/[^c]/[^/]*\.txt",
+        r"sub/[^/c]/[^/]*\.txt",
         "sub/?/*.txt",
+        "sub/[!c]/*.txt",
         ["sub/a/x.txt"],
         ["sub/c/x.txt"],
     ),
+    ConversionCase("sub[!a]x", r"sub[^/a]x", "sub?x", "sub[!a]x", ["subbx"], ["sub/x", "subax"]),
+    ConversionCase("x[+-0]y", r"x(?!/)[+-0]y", "x?y", "x[+-0]y", ["x-y", "x0y"], ["x/y"]),
+    ConversionCase("[!!].txt", r"[^/!]\.txt", "?.txt", "[!!].txt", ["a.txt"], ["!.txt"]),
+    ConversionCase("[^a].txt", r"[\^a]\.txt", "?.txt", "[^a].txt", ["^.txt", "a.txt"], ["b.txt"]),
+    ConversionCase(
+        "[a[b].txt", r"[a\[b]\.txt", "?.txt", "[a[b].txt", ["[.txt", "b.txt"], ["c.txt"]
+    ),
+    ConversionCase("[a&&b].txt", r"[a\&\&b]\.txt", "?.txt", "[a&&b].txt", ["&.txt"], ["c.txt"]),
+    ConversionCase("a[\\]b", r"a[\\]b", "a?b", "a[\\]b", ["a\\b"], ["a/b"]),
+    # Text that looks like a bracket wildcard, but is literal
+    ConversionCase("odd[]", r"odd\[\]", "odd[[]]", "odd[[]]", ["odd[]"], ["odd"]),
+    ConversionCase("[!]x", r"\[!\]x", "[[]!]x", "[[]!]x", ["[!]x"], ["!x"]),
+    ConversionCase("[]]", r"\[\]\]", "[[]]]", "[[]]]", ["[]]"], ["]"]),
+    ConversionCase("a[b/c]d", r"a\[b/c\]d", "a[[]b/c]d", "a[[]b/c]d", ["a[b/c]d"], ["abd", "a/d"]),
     # Recursive wildcards
-    ConversionCase("**", r".*", "*", ["x", "x/y", "x/y/"]),
+    ConversionCase("**", r".*", "*", "**", ["x", "x/y", "x/y/"]),
     ConversionCase(
         "**/*.py",
         r"(?:.*/|)[^/]*\.py",
         "*.py",
+        "**/*.py",
         ["x.py", "a/b/x.py"],
         ["x.pyc"],
     ),
-    ConversionCase("**/*.txt", r"(?:.*/|)[^/]*\.txt", "*.txt", ["a.txt", "x/y/a.txt"], ["a.txt/"]),
     ConversionCase(
-        "**/a.txt", r"(?:.*/|)a\.txt", "*a.txt", ["a.txt", "x/y/a.txt"], ["ba.txt", "x/ba.txt"]
+        "**/*.txt", r"(?:.*/|)[^/]*\.txt", "*.txt", "**/*.txt", ["a.txt", "x/y/a.txt"], ["a.txt/"]
     ),
-    ConversionCase("src/**", r"src/.*", "src/*", ["src/", "src/x", "src/x/y/"], ["src"]),
-    ConversionCase("sub/**", r"sub/.*", "sub/*", ["sub/x", "sub/x/y"], ["subx"]),
-    ConversionCase("src/**/", r"src/(?:.*/|)", "src/*", ["src/", "src/x/y/"], ["src/x"]),
-    ConversionCase("sub/**/", r"sub/(?:.*/|)", "sub/*", ["sub/", "sub/x/"], ["sub/x"]),
-    ConversionCase("data/**/", r"data/(?:.*/|)", "data/*", ["data/", "data/x/y/"], ["data/x"]),
+    ConversionCase(
+        "**/a.txt",
+        r"(?:.*/|)a\.txt",
+        "*a.txt",
+        "**/a.txt",
+        ["a.txt", "x/y/a.txt"],
+        ["ba.txt", "x/ba.txt"],
+    ),
+    ConversionCase("src/**", r"src/.*", "src/*", "src/**", ["src/", "src/x", "src/x/y/"], ["src"]),
+    ConversionCase("sub/**", r"sub/.*", "sub/*", "sub/**", ["sub/x", "sub/x/y"], ["subx"]),
+    ConversionCase("src/**/", r"src/(?:.*/|)", "src/*", "src/**/", ["src/", "src/x/y/"], ["src/x"]),
+    ConversionCase("sub/**/", r"sub/(?:.*/|)", "sub/*", "sub/**/", ["sub/", "sub/x/"], ["sub/x"]),
+    ConversionCase(
+        "data/**/", r"data/(?:.*/|)", "data/*", "data/**/", ["data/", "data/x/y/"], ["data/x"]
+    ),
     ConversionCase(
         "src/**/x.py",
         r"src/(?:.*/|)x\.py",
         "src/*x.py",
+        "src/**/x.py",
         ["src/x.py", "src/a/b/x.py"],
         ["src/ax.py"],
     ),
@@ -445,6 +503,7 @@ CONVERSION_CASES = [
         "sub/**/*.txt",
         r"sub/(?:.*/|)[^/]*\.txt",
         "sub/*.txt",
+        "sub/**/*.txt",
         ["sub/a.txt", "sub/x/y/a.txt"],
         ["sub.txt"],
     ),
@@ -452,6 +511,7 @@ CONVERSION_CASES = [
         "data/**/*.txt",
         r"data/(?:.*/|)[^/]*\.txt",
         "data/*.txt",
+        "data/**/*.txt",
         ["data/a.txt", "data/x/a.txt"],
         ["data/a.csv"],
     ),
@@ -459,6 +519,7 @@ CONVERSION_CASES = [
         "sub/**/deep/a.txt",
         r"sub/(?:.*/|)deep/a\.txt",
         "sub/*deep/a.txt",
+        "sub/**/deep/a.txt",
         ["sub/deep/a.txt", "sub/x/y/deep/a.txt"],
         ["sub/xdeep/a.txt"],
     ),
@@ -467,16 +528,23 @@ CONVERSION_CASES = [
         "data/${*name}.txt",
         r"data/(?P<name>[^/]*)\.txt",
         "data/*.txt",
+        "data/*.txt",
         ["data/x.txt"],
         ["data/x/y.txt"],
     ),
     ConversionCase(
-        "sub/${*x}", r"sub/(?P<x>[^/]+)/?", "sub/*", ["sub/a", "sub/a/"], ["sub/", "sub/a/b"]
+        "sub/${*x}",
+        r"sub/(?P<x>[^/]+)/?",
+        "sub/*",
+        "sub/*",
+        ["sub/a", "sub/a/"],
+        ["sub/", "sub/a/b"],
     ),
-    ConversionCase("sub/${*x}/", r"sub/(?P<x>[^/]+)/", "sub/*/", ["sub/a/"], ["sub/a"]),
+    ConversionCase("sub/${*x}/", r"sub/(?P<x>[^/]+)/", "sub/*/", "sub/*/", ["sub/a/"], ["sub/a"]),
     ConversionCase(
         "generic/${*ch}/*.md",
         r"generic/(?P<ch>[^/]+)/[^/]*\.md",
+        "generic/*/*.md",
         "generic/*/*.md",
         ["generic/ch1/a.md"],
         ["generic//a.md", "generic/a.md"],
@@ -485,6 +553,7 @@ CONVERSION_CASES = [
         "generic/${*ch}/?.md",
         r"generic/(?P<ch>[^/]+)/[^/]\.md",
         "generic/*/?.md",
+        "generic/*/?.md",
         ["generic/ch1/a.md"],
         ["generic/ch1/ab.md"],
     ),
@@ -492,19 +561,22 @@ CONVERSION_CASES = [
         "generic/${*ch}/[abc].md",
         r"generic/(?P<ch>[^/]+)/[abc]\.md",
         "generic/*/?.md",
+        "generic/*/[abc].md",
         ["generic/ch1/c.md"],
         ["generic/ch1/d.md"],
     ),
     ConversionCase(
         "generic/${*ch}/[!abc].md",
-        r"generic/(?P<ch>[^/]+)/[^abc]\.md",
+        r"generic/(?P<ch>[^/]+)/[^/abc]\.md",
         "generic/*/?.md",
+        "generic/*/[!abc].md",
         ["generic/ch1/d.md"],
         ["generic/ch1/c.md"],
     ),
     ConversionCase(
         "generic/${*ch}${*foo}/*.md",
         r"generic/(?P<ch>[^/]*)(?P<foo>[^/]*)/[^/]*\.md",
+        "generic/*/*.md",
         "generic/*/*.md",
         ["generic/ab/x.md"],
         ["generic/a/b/x.md"],
@@ -513,12 +585,14 @@ CONVERSION_CASES = [
         "generic/${*ch}-${*foo}/*.md",
         r"generic/(?P<ch>[^/]*)\-(?P<foo>[^/]*)/[^/]*\.md",
         "generic/*-*/*.md",
+        "generic/*-*/*.md",
         ["generic/a-b/x.md", "generic/-/x.md"],
         ["generic/ab/x.md"],
     ),
     ConversionCase(
         "generic/${*ch}/${*foo}/*.md",
         r"generic/(?P<ch>[^/]+)/(?P<foo>[^/]+)/[^/]*\.md",
+        "generic/*/*/*.md",
         "generic/*/*/*.md",
         ["generic/a/b/x.md"],
         ["generic/a/x.md"],
@@ -527,12 +601,14 @@ CONVERSION_CASES = [
         "generic/${*ch}**${*foo}/*.md",
         r"generic/(?P<ch>[^/]*)[^/]*(?P<foo>[^/]*)/[^/]*\.md",
         "generic/*/*.md",
+        "generic/*/*.md",
         ["generic/abc/x.md"],
         ["generic/a/b/x.md"],
     ),
     ConversionCase(
         "generic/${*ch}**/${*foo}/*.md",
         r"generic/(?P<ch>[^/]*)[^/]*/(?P<foo>[^/]+)/[^/]*\.md",
+        "generic/*/*/*.md",
         "generic/*/*/*.md",
         ["generic/a/b/x.md"],
         ["generic/a/b/c/x.md"],
@@ -541,6 +617,7 @@ CONVERSION_CASES = [
         "${*generic}/ch${*foo}/*.md",
         r"(?P<generic>[^/]*)/ch(?P<foo>[^/]*)/[^/]*\.md",
         "*/ch*/*.md",
+        "*/ch*/*.md",
         ["g/ch1/x.md"],
         ["g/xch1/x.md"],
     ),
@@ -548,12 +625,14 @@ CONVERSION_CASES = [
         "generic/ch${*foo}/${*md}",
         r"generic/ch(?P<foo>[^/]*)/(?P<md>[^/]+)/?",
         "generic/ch*/*",
+        "generic/ch*/*",
         ["generic/ch1/x.md", "generic/ch1/x/"],
         ["generic/ch1/"],
     ),
     ConversionCase(
         "data/*${*name}**/*.txt",
         r"data/[^/]*(?P<name>[^/]*)[^/]*/[^/]*\.txt",
+        "data/*/*.txt",
         "data/*/*.txt",
         ["data/x/a.txt", "data//a.txt"],
         ["data/x/y/a.txt"],
@@ -563,6 +642,7 @@ CONVERSION_CASES = [
         "generic/${*md}${*ch}/${*md}",
         r"generic/(?P<md>[^/]*)(?P<ch>[^/]*)/(?P=md)",
         "generic/*/*",
+        "generic/*/*",
         ["generic/ab/a", "generic/ab/ab"],
         ["generic/ab/b"],
     ),
@@ -570,17 +650,24 @@ CONVERSION_CASES = [
         "${*a}${*b}-${*a}/*",
         r"(?P<a>[^/]*)(?P<b>[^/]*)\-(?P=a)/[^/]+/?",
         "*-*/*",
+        "*-*/*",
         ["ab-a/x", "ab-a/x/"],
         ["ab-b/x"],
     ),
     ConversionCase(
-        "${*x}/${*x}.txt", r"(?P<x>[^/]*)/(?P=x)\.txt", "*/*.txt", ["a/a.txt"], ["a/b.txt"]
+        "${*x}/${*x}.txt",
+        r"(?P<x>[^/]*)/(?P=x)\.txt",
+        "*/*.txt",
+        "*/*.txt",
+        ["a/a.txt"],
+        ["a/b.txt"],
     ),
     # Named wildcards with substitutions
     ConversionCase(
         "prefix_${*year}",
         r"prefix_(?P<year>[0-9][0-9][0-9][0-9])",
         "prefix_*",
+        "prefix_[0-9][0-9][0-9][0-9]",
         ["prefix_2024"],
         ["prefix_24", "prefix_2024/"],
         subs={"year": "[0-9][0-9][0-9][0-9]"},
@@ -589,6 +676,7 @@ CONVERSION_CASES = [
         "latex-${*name}/${*name}.tex",
         r"latex\-(?P<name>[^/][^/]*)/(?P=name)\.tex",
         "latex-*/*.tex",
+        "latex-?*/?*.tex",
         ["latex-a/a.tex"],
         ["latex-/.tex", "latex-a/b.tex"],
         subs={"name": "?*"},
@@ -597,6 +685,7 @@ CONVERSION_CASES = [
         "sub/${*x}.txt",
         r"sub/(?P<x>(?:.*/|)[^/]*)\.txt",
         "sub/*.txt",
+        "sub/**/*.txt",
         ["sub/a.txt", "sub/x/y/a.txt"],
         ["sub/a.csv"],
         subs={"x": "**/*"},
@@ -605,14 +694,16 @@ CONVERSION_CASES = [
         "sub/${*x}a.txt",
         r"sub/(?P<x>(?:.*/|))a\.txt",
         "sub/*a.txt",
+        "sub/**/a.txt",
         ["sub/a.txt", "sub/x/y/a.txt"],
         ["sub/ba.txt"],
         subs={"x": "**/"},
     ),
     ConversionCase(
         "sub/${*x}/a.txt",
-        r"sub/(?P<x>[^a][^/]*)/a\.txt",
+        r"sub/(?P<x>[^/a][^/]*)/a\.txt",
         "sub/*/a.txt",
+        "sub/[!a]*/a.txt",
         ["sub/b/a.txt", "sub/bc/a.txt"],
         ["sub/ab/a.txt"],
         subs={"x": "[!a]*"},
@@ -635,6 +726,11 @@ def test_nglob_to_sqlite_glob(case: ConversionCase):
 
 
 @pytest.mark.parametrize("case", CONVERSION_CASES, ids=_conversion_case_id)
+def test_nglob_to_glob_cases(case: ConversionCase):
+    assert convert_nglob_to_glob(case.pattern, case.subs) == case.glob
+
+
+@pytest.mark.parametrize("case", CONVERSION_CASES, ids=_conversion_case_id)
 def test_nglob_conversion_examples(case: ConversionCase):
     regex = re.compile(case.regex)
     with contextlib.closing(sqlite3.connect(":memory:")) as con:
@@ -647,10 +743,9 @@ def test_nglob_conversion_examples(case: ConversionCase):
 
 
 # Building blocks of the random patterns in `test_nglob_to_sqlite_glob_superset`.
-# The literals contain no `[`, because a `[` followed by any `]` forms a bracket wildcard.
-# A literal `[` is only added at the end of a pattern, where it cannot be closed.
-RANDOM_LITERALS = ["a", "b", "ab", ".txt", "x.y", "]", "-", "_"]
-RANDOM_WILDCARDS = ["*", "**", "?", "[ab]", "[!a]", "[a-c]", "${*n}", "${*m}"]
+# A literal `[` may form a bracket wildcard with the text that follows it.
+RANDOM_LITERALS = ["a", "b", "ab", ".txt", "x.y", "[", "]", "[]", "[!]", "-", "_"]
+RANDOM_WILDCARDS = ["*", "**", "?", "[ab]", "[!a]", "[a-c]", "[+-0]", "[^a]", "${*n}", "${*m}"]
 RANDOM_SUBS = ["*", "?", "?*", "a*", "[ab]", "**", "**/", "**/*", "*/*", "[!a]*"]
 RANDOM_CHARS = "abcx.[]-_"
 
@@ -662,7 +757,7 @@ def _random_pattern(rng: random.Random) -> str:
         for _ in range(rng.randint(1, 4))
     ]
     pattern = rng.choice(["", "", "**/", "./"]) + "/".join(components)
-    return pattern + rng.choice(["", "", "", "/", "odd["])
+    return pattern + rng.choice(["", "", "/"])
 
 
 def _random_text(rng: random.Random, alphabet: str) -> str:
@@ -699,15 +794,26 @@ def _random_path(
 
 @pytest.mark.parametrize("seed", range(3))
 def test_nglob_to_sqlite_glob_superset(seed: int):
-    """Every path matched by the regex must also be matched by SQLite's GLOB, for any `subs`."""
+    """Every path matched by the regex must also be matched by SQLite's GLOB, for any `subs`.
+
+    The regex must also be valid,
+    and only a recursive wildcard may match a separator.
+    """
     rng = random.Random(seed)
     nmatch = 0
+    errors = []
     with contextlib.closing(sqlite3.connect(":memory:")) as con:
         for _ in range(1000):
             pattern = _random_pattern(rng)
             subs = {name: rng.choice(RANDOM_SUBS) for name in "nm" if rng.random() < 0.5}
-            regex = re.compile(convert_nglob_to_regex(pattern, subs))
+            try:
+                regex = re.compile(convert_nglob_to_regex(pattern, subs))
+            except StepUpError as exc:
+                errors.append(str(exc))
+                continue
             sqlite_glob = convert_nglob_to_sqlite_glob(pattern)
+            recursive = "**" in pattern or any("**" in sub or "/" in sub for sub in subs.values())
+            nsep = pattern.removesuffix("/").count("/")
             for _ in range(5):
                 path = _random_path(rng, pattern, subs, {})
                 for variant in path, path + "/", path.removesuffix("/"):
@@ -717,8 +823,12 @@ def test_nglob_to_sqlite_glob_superset(seed: int):
                             "SELECT ? GLOB ?", (variant, sqlite_glob)
                         ).fetchone()
                         assert glob_match, (pattern, subs, sqlite_glob, variant)
+                        if not recursive:
+                            assert variant.removesuffix("/").count("/") == nsep, (pattern, variant)
+    # A literal `[` can form a bracket wildcard with an invalid range, e.g. `[a-.]`.
+    assert all(error.startswith("Invalid bracket wildcard") for error in errors)
     # Make sure the test is not vacuous.
-    assert nmatch > 5000
+    assert nmatch > 3000
 
 
 def test_nglob_to_regex_groups():
@@ -802,6 +912,22 @@ def _check_named_glob(tmpdir, pattern, subs, paths, results):
     assert ng2.results == results
     assert bool(ng2) == (len(results) > 0)
     return ng2
+
+
+@pytest.mark.parametrize(
+    ("pattern", "subs", "paths", "results"),
+    [
+        ("[]]", {}, ["[]]", "]"], {(): {"[]]"}}),
+        ("odd[]", {}, ["odd[]", "odd"], {(): {"odd[]"}}),
+        ("[!]x", {}, ["[!]x", "!x"], {(): {"[!]x"}}),
+        ("a[b/c]d", {}, ["a[b/c]d", "abd"], {(): {"a[b/c]d"}}),
+        ("sub[!a]x", {}, ["sub/x", "subax", "subbx"], {(): {"subbx"}}),
+        ("${*n}.txt", {"n": "[]]"}, ["[]].txt", "].txt"], {("[]]",): {"[]].txt"}}),
+    ],
+)
+def test_named_glob_brackets(tmpdir, pattern, subs, paths, results):
+    """The file system scan and the regex agree on what is a bracket wildcard."""
+    _check_named_glob(tmpdir, pattern, subs, paths, results)
 
 
 def test_named_glob_nowildcards():

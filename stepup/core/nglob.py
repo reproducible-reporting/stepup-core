@@ -52,6 +52,16 @@ They have the following use cases:
 - Conventional (recursive) glob wildcards are also allowed and are called "anonymous wildcards"
   to distinguish them from named wildcards.
 
+- A bracket wildcard, `[abc]` or `[!abc]`, matches one character within a path component,
+  so it never matches a separator, not even through a range such as `[+-0]`.
+  A `[` only starts a bracket wildcard when the next `]` is in the same path component,
+  with at least one character in between, not counting the `!` of a negation.
+  Otherwise, the `[` is a literal character, and so is the `]`:
+  `[]` and `[!]` enclose nothing,
+  and the `[` and `]` of `a[b/c]d` are in different components, `a[b` and `c]d`.
+  For the same reason, `]` cannot be one of the characters of a bracket wildcard.
+  Like in Python's `fnmatch`, a `^` directly after the `[` is a literal character.
+
 This module is Unix-only:
 the forward slash is the one and only path separator it recognizes,
 both in patterns and in the paths they are matched against.
@@ -90,7 +100,7 @@ RE_WILD_PARTS = [
     *RE_TRAILING_RECURSIVE_WILD_PARTS,
     r"^[*][*]/",  # recursive ** wildcard, leading
     r"(?<=/)[*][*]/",  # recursive ** wildcard, middle
-    r"\[.*?]",  # anonymous [abc] wildcard
+    r"\[(?:![^/\]]+|[^!/\]][^/\]]*)]",  # anonymous [abc] or [!abc] wildcard
     r"[*]",  # anonymous * wildcard
     r"[?]",  # anonymous ? wildcard
     r"\$\{\*[a-zA-Z0-9_]*?}",  # named wildcard
@@ -98,7 +108,11 @@ RE_WILD_PARTS = [
 
 RE_ANY_WILD = re.compile("(" + "|".join(RE_WILD_PARTS) + ")")
 RE_TRAILING_RECURSIVE_WILD = re.compile("(" + "|".join(RE_TRAILING_RECURSIVE_WILD_PARTS) + ")")
-RE_SQLITE_GLOB_SPECIAL = re.compile(r"([*?[])")
+# Python's fnmatch and SQLite's GLOB both make these characters literal by enclosing them in `[]`.
+RE_GLOB_SPECIAL = re.compile(r"([*?[])")
+# Characters with a special meaning inside a set of a regex.
+# `[`, `&`, `~` and `|` only trigger a `FutureWarning` about future set operations.
+RE_REGEX_SET_SPECIAL = re.compile(r"([\\\[\]^&~|])")
 
 
 @attrs.define
@@ -403,6 +417,39 @@ def _get_wildcard_name(part: str, pattern: str) -> str:
     return name
 
 
+def _convert_bracket_to_regex(part: str, pattern: str) -> str:
+    """Convert a bracket wildcard to a regex that matches one character other than `/`.
+
+    Parameters
+    ----------
+    part
+        The bracket wildcard, e.g. `[abc]`, `[!abc]` or `[0-9]`.
+    pattern
+        The pattern that contains the bracket wildcard, only used in the error message.
+
+    Returns
+    -------
+    regex
+        A regular expression matching exactly one character.
+
+    Raises
+    ------
+    StepUpError
+        When the bracket wildcard contains an invalid range, e.g. `[z-a]`.
+    """
+    negate = part[1] == "!"
+    body = RE_REGEX_SET_SPECIAL.sub(r"\\\1", part[2:-1] if negate else part[1:-1])
+    regex = f"[^/{body}]" if negate else f"[{body}]"
+    try:
+        compiled = re.compile(regex)
+    except re.error as exc:
+        raise StepUpError(f"Invalid bracket wildcard {part} in {pattern}: {exc}") from exc
+    if compiled.fullmatch("/") is not None:
+        # Only a range can include the separator, e.g. `[+-0]`.
+        regex = f"(?!/){regex}"
+    return regex
+
+
 def convert_nglob_to_regex(
     pattern: str, subs: dict[str, str] | None = None, allow_names: bool = True
 ) -> str:
@@ -476,7 +523,7 @@ def convert_nglob_to_regex(
                     if last in ["*", "**"]:
                         replace = True
             elif part.startswith("[") and part.endswith("]"):
-                regex = rf"[^{part[2:-1]}]" if part[1] == "!" else rf"[{part[1:-1]}]"
+                regex = _convert_bracket_to_regex(part, pattern)
             elif part.startswith("${*") and part.endswith("}"):
                 if not allow_names:
                     raise StepUpError(f"Named wildcards not allowed in {pattern}")
@@ -559,14 +606,21 @@ def convert_nglob_to_glob(pattern: str, subs: dict[str, str] | None = None) -> s
     if subs is None:
         subs = {}
     # Split into text, wildcard and named-wildcard fragments.
-    parts = []
     # The odd-numbered indices match a (named) wildcard.
+    # A `[` in literal text is escaped, because `glob` may otherwise pair it with a `]`
+    # that `RE_ANY_WILD` does not consider as the end of a bracket wildcard, e.g. in `[]]`.
+    parts = []
     for i, part in enumerate(RE_ANY_WILD.split(pattern)):
-        if i % 2 == 1 and part.startswith("${*"):
+        if i % 2 == 0:
+            parts.append(RE_GLOB_SPECIAL.sub(r"[\1]", part))
+        elif part.startswith("${*"):
             # Split the substituted named wildcards once more.
-            parts.extend(RE_ANY_WILD.split(subs.get(_get_wildcard_name(part, pattern), "*")))
+            sub = subs.get(_get_wildcard_name(part, pattern), "*")
+            parts.extend(
+                RE_GLOB_SPECIAL.sub(r"[\1]", sub_part) if j % 2 == 0 else sub_part
+                for j, sub_part in enumerate(RE_ANY_WILD.split(sub))
+            )
         else:
-            # No substitution, so no additional splitting required.
             parts.append(part)
     # Remove empty strings due to neighboring wildcards with no normal text in between.
     parts = [part for part in parts if part != ""]
@@ -617,7 +671,7 @@ def convert_nglob_to_sqlite_glob(pattern: str) -> str:
         if i % 2 == 0:
             # Literal text: make the characters with a special meaning in SQLite literal.
             if len(part) > 0:
-                parts.append(RE_SQLITE_GLOB_SPECIAL.sub(r"[\1]", part))
+                parts.append(RE_GLOB_SPECIAL.sub(r"[\1]", part))
         elif part == "?" or part.startswith("["):
             # A bracket is not copied, because SQLite writes its negation as `[^...]`.
             parts.append("?")

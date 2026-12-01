@@ -276,6 +276,14 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - Declaring an output and processing a file system event are several times faster
   when many glob patterns are registered,
   because SQLite prefilters the patterns that could match the path.
+- A bracket wildcard in a glob pattern, such as `[!a]` or `[+-0]`, no longer matches `/`.
+- A `[` in a glob pattern only starts a bracket wildcard
+  when the next `]` is in the same path component,
+  with at least one character in between, not counting the `!` of a negation.
+  Otherwise, the `[` and `]` are literal characters.
+  Patterns such as `odd[]` or `a[b/c]d` failed with an invalid regular expression,
+  or matched the wrong paths, and now match these characters literally.
+  A bracket wildcard with an invalid range, such as `[z-a]`, raises a `StepUpError`.
 
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
 
