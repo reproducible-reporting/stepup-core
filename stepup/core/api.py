@@ -75,6 +75,7 @@ from .path import (
     StrPath,
     anchor_path,
     apply_affixes,
+    check_dest_not_input,
     check_extension,
     coerce_path,
     coerce_paths,
@@ -2056,7 +2057,7 @@ def render_jinja(
     PathError
         When a file with variables does not have a `.json`, `.toml`, `.yaml`,
         `.yml`, or `.py` extension,
-        or when the output is the template itself.
+        or when the output is the template or one of the files with variables.
     StepUpError
         When the first argument is not a path to a template,
         when the last argument is not a path to a destination,
@@ -2112,6 +2113,7 @@ def render_jinja(
     for su_path_variables in su_paths_variables:
         check_extension(su_path_variables, LOADNS_EXTENSIONS, "variables")
     path_out = make_path_out(su_path_template, su_dest, None)
+    check_dest_not_input(su_paths_variables, path_out)
     paths_inp = [su_path_template, *su_paths_variables]
 
     # Create the command

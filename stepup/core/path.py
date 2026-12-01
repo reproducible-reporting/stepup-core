@@ -29,6 +29,7 @@ __all__ = (
     "StrPath",
     "anchor_path",
     "apply_affixes",
+    "check_dest_not_input",
     "check_extension",
     "coerce_path",
     "coerce_paths",
@@ -502,11 +503,7 @@ def make_path_out(
                 path_out = Path(dest) / path_out
     else:
         path_out = Path(dest)
-    if path_out.normpath().lower() == path_in.normpath().lower():
-        raise PathError(
-            f"`{name}` must give an output path other than the input path {path_in}, "
-            f"ignoring case, got {path_out}."
-        )
+    check_dest_not_input([path_in], path_out, name)
     if ext is None:
         return path_out
     extensions = list(dict.fromkeys([ext, *other_exts]))
@@ -514,6 +511,42 @@ def make_path_out(
         return path_out
     expected = _format_extensions(extensions, default=True)
     raise PathError(f"`{name}` must have the extension {expected}, got {path_out}.")
+
+
+def check_dest_not_input(paths_in: Iterable[StrPath], dest: StrPath, name: str = "dest"):
+    """Raise a `PathError` when an output file is also one of the inputs.
+
+    Use this for a step with more than one input file,
+    after [`make_path_out()`][stepup.core.path.make_path_out]
+    has derived the output from one of them.
+    Without this check, such a step would overwrite one of its inputs.
+
+    Parameters
+    ----------
+    paths_in
+        The input files.
+    dest
+        The output file.
+    name
+        The name of the argument that holds `dest`, for the error message.
+
+    Raises
+    ------
+    PathError
+        When `dest` is the same file as one of `paths_in`,
+        after normalization and ignoring case.
+        Paths that differ only in case are the same file
+        on the default file systems of macOS and Windows.
+    """
+    dest = coerce_path(dest)
+    key = dest.normpath().lower()
+    for path_in in paths_in:
+        path_in = coerce_path(path_in)
+        if path_in.normpath().lower() == key:
+            raise PathError(
+                f"`{name}` must give an output path other than the input path {path_in}, "
+                f"ignoring case, got {dest}."
+            )
 
 
 def short_path(path: str | Path) -> Path:

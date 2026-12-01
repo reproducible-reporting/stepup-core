@@ -19,6 +19,7 @@ from stepup.core.path import (
     _realpath_cached,
     anchor_path,
     apply_affixes,
+    check_dest_not_input,
     check_extension,
     coerce_path,
     coerce_paths,
@@ -509,6 +510,26 @@ def test_make_path_out_name(path_tmp: Path, monkeypatch: pytest.MonkeyPatch):
     # The suggestion is checked with the same name.
     with pytest.raises(PathError, match=r"^`dst` must give an output path other than"):
         make_path_out("foo.svg", ".", None, reject_existing_dir=True, name="dst")
+
+
+@pytest.mark.parametrize("dest", ["a.pdf", "./A.PDF", "sub/../b.pdf", pathlib.PurePath("b.pdf")])
+def test_check_dest_not_input(dest):
+    with pytest.raises(PathError, match=r"^`dest` must give an output path other than the input"):
+        check_dest_not_input(["a.pdf", pathlib.PurePath("b.pdf")], dest)
+
+
+def test_check_dest_not_input_accepted():
+    check_dest_not_input([], "a.pdf")
+    check_dest_not_input(["a.pdf", "sub/a.pdf"], "out/a.pdf")
+
+
+def test_check_dest_not_input_name():
+    message = (
+        "`dst` must give an output path other than the input path Notes.txt, "
+        "ignoring case, got notes.txt."
+    )
+    with pytest.raises(PathError, match=f"^{re.escape(message)}$"):
+        check_dest_not_input(["Notes.txt"], "notes.txt", "dst")
 
 
 @pytest.mark.parametrize(

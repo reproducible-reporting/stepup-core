@@ -21,6 +21,7 @@ from .extapi import check_input_file, console_script, get_local_import_paths
 from .path import (
     Path,
     StrPath,
+    check_dest_not_input,
     check_extension,
     coerce_str,
     lower_extension,
@@ -102,6 +103,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         for path_variables in args.variables:
             check_extension(path_variables, LOADNS_EXTENSIONS, "variables")
         args.path_out = make_path_out(args.template, args.dest, None, reject_existing_dir=True)
+        check_dest_not_input(args.variables, args.path_out)
     except PathError as exc:
         parser.error(str(exc))
     if args.json is not None:

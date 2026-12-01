@@ -500,6 +500,20 @@ def test_render_jinja_variables_extension_any_case(captured_step_kwargs):
     assert parsed.variables == ["a.JSON", "b.Yml", "c.TOML", "d.PY"]
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("t.txt", "v.json", "v.json"),
+        ("t.txt", "V.json", "./v.JSON"),
+        ("v.json", "sub/v.json", "sub/"),
+    ],
+)
+def test_render_jinja_dest_is_variables(captured_step_kwargs, args):
+    with pytest.raises(PathError, match=r"^`dest` must give an output path other than the input"):
+        render_jinja(*args)
+    assert captured_step_kwargs == []
+
+
 @pytest.mark.parametrize("mode", ["auto", "plain", "latex"])
 def test_render_jinja_round_trip(captured_step_kwargs, mode):
     variables = {"title": "Spam & 'eggs'", "n": 2}

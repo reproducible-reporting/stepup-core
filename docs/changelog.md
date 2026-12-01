@@ -76,6 +76,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   that is an existing directory, and suggests the destination with the slash.
   A console script sets it, as described in
   [Command-Line Arguments](extending/console_scripts.md#command-line-arguments).
+- `check_dest_not_input()` in `stepup.core.path` raises a `PathError`
+  when an output file is one of several inputs, compared as in `make_path_out()`.
+  It moved from StepUp Report to Core, so that every API function and console script
+  with more than one input file can use it.
 - `ReportedError` in `stepup.core.exceptions` is the base class of the errors
   that a console script reports as a message without a traceback.
   The decorator `console_script()` in `stepup.core.extapi` wraps the `main()` of a console script,
@@ -179,6 +183,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   instead of defining a step that fails when it runs.
   `sc-render-jinja` checks the extensions before it reads any variables file,
   and its message names the positional argument `variables`.
+- `render_jinja()` raises a `PathError` when the output is one of the variables files,
+  e.g. `render_jinja("tpl.txt", "vars.json", "vars.json")`,
+  instead of defining a step that is refused later with a `CyclicError`.
+  `sc-render-jinja` refuses such an output too, instead of overwriting the variables file.
 - `render_jinja()` raises a `StepUpError` when a variables dictionary has a key
   that is not a string, or a value that cannot be serialized to JSON.
   It used to write such a key as a string, e.g. `{1: 2}` as `{"1": 2}`,

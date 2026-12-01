@@ -124,6 +124,13 @@ def test_main_dest_equals_template(template_dir: Path, capsys: pytest.CaptureFix
     assert Path("template.txt").read_text(encoding="utf-8") == "Hello {{ name }}!\n"
 
 
+def test_main_dest_equals_variables(template_dir: Path, capsys: pytest.CaptureFixture):
+    with pytest.raises(SystemExit):
+        main(["template.txt", "variables.json", "variables.json"])
+    assert "other than the input path variables.json" in capsys.readouterr().err
+    assert Path("variables.json").read_text(encoding="utf-8") == '{"name": "Alice"}'
+
+
 def test_main_json_overrules_files(template_dir: Path):
     main(["template.txt", "variables.json", "out/", '--json={"name": "Carol"}'])
     assert Path("out/template.txt").read_text(encoding="utf-8") == "Hello Carol!\n"
