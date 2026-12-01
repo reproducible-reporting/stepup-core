@@ -392,7 +392,7 @@ EXAMPLE_MARKERS = {
 }
 """The examples that are skipped without a capability, by the marker of that capability.
 
-The markers are defined by `CAPABILITY_MARKERS` in `conftest.py`.
+The markers are defined by `CAPABILITY_MARKERS` in `stepup.core.pytest`.
 """
 
 

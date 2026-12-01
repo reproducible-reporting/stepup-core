@@ -25,7 +25,17 @@ from .cli.director_log import scan_director_log
 from .constants import DIRECTOR_LOG, STEPUP_DIR
 from .enums import ReturnCode
 from .path import Path
-from .platform.oscompat import file_modes_available
+from .platform.oscompat import (
+    af_unix_available,
+    fifo_available,
+    file_modes_available,
+    forkserver_available,
+    raw_terminal_available,
+    suspend_available,
+    symlinks_available,
+    usr_bin_env_available,
+    windows_console_available,
+)
 from .platform.popen import popen_args
 from .platform.stdio import write_utf8_unless_terminal
 from .watch.select import select_watcher_backend
@@ -34,8 +44,10 @@ if sys.platform == "win32":
     from .platform.winapi import JobObject
 
 __all__ = (
+    "CAPABILITY_MARKERS",
     "EXAMPLE_TIMEOUT",
     "GRAPH_OUTPUT",
+    "HEAVY_MARKER",
     "OUTPUT_RULES",
     "REPORTER_OUTPUT",
     "ConventionTests",
@@ -49,18 +61,67 @@ __all__ = (
 )
 
 
-def pytest_configure():
-    """Make pytest write its report in UTF-8 when it does not go to a terminal.
+def _forkserver_enabled() -> bool:
+    """Whether the forkserver is available and not switched off for this test run."""
+    return forkserver_available() and os.environ.get("STEPUP_BUILD_FORKSERVER") != "0"
+
+
+CAPABILITY_MARKERS: dict[str, tuple[Callable[[], bool], str]] = {
+    "requires_af_unix": (af_unix_available, "requires Unix domain sockets (socket.AF_UNIX)"),
+    "requires_fifo": (fifo_available, "requires FIFOs in the file system (os.mkfifo)"),
+    "requires_file_modes": (file_modes_available, "requires permission bits of files (chmod)"),
+    "requires_forkserver": (
+        _forkserver_enabled,
+        "requires the forkserver (available on this platform and STEPUP_BUILD_FORKSERVER != 0)",
+    ),
+    "requires_termios": (raw_terminal_available, "requires POSIX terminal control (termios)"),
+    "requires_suspend": (suspend_available, "requires the job-control signals of Ctrl-Z"),
+    "requires_symlinks": (symlinks_available, "requires the right to create symbolic links"),
+    "requires_usr_bin_env": (usr_bin_env_available, "requires the file /usr/bin/env"),
+    "requires_windows_console": (windows_console_available, "requires a Windows console"),
+}
+"""Markers that skip a test when a capability is missing.
+
+Each marker is mapped to the predicate that tests for the capability
+and to the reason given for a skipped test.
+"""
+
+HEAVY_MARKER = "requires CPU or memory resources not available in GitHub Actions"
+"""The description of the `heavy` marker.
+
+The marker does not deselect a test by itself.
+A test suite that has heavy tests adds `-m 'not heavy'` to the `addopts` of pytest.
+"""
+
+
+def pytest_configure(config: pytest.Config):
+    """Register the markers of this plugin and make pytest write its report in UTF-8.
 
     This hook only runs when `conftest.py` loads this module as a plugin,
     see `ConventionTests`.
+
+    The report is written in UTF-8 when it does not go to a terminal.
     `run_example` prints the output of StepUp, with characters such as `│`,
     which the locale encoding cannot represent on Windows with Python 3.14 and older.
     pytest writes a section of its report that it cannot encode with `unicode_escape`,
     which puts the whole section on a single line.
     The `stepup` command avoids the locale encoding in the same way.
     """
+    for name, (_, reason) in CAPABILITY_MARKERS.items():
+        config.addinivalue_line("markers", f"{name}: the test {reason} and is skipped without it")
+    config.addinivalue_line("markers", f"heavy: {HEAVY_MARKER}")
     write_utf8_unless_terminal()
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]):
+    """Skip the tests that carry the marker of a capability that is missing."""
+    for name, (available, reason) in CAPABILITY_MARKERS.items():
+        if available():
+            continue
+        skip = pytest.mark.skip(reason=reason)
+        for item in items:
+            if item.get_closest_marker(name):
+                item.add_marker(skip)
 
 
 def remove_hashes(graph: dict) -> dict:

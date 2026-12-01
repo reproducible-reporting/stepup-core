@@ -67,9 +67,11 @@ A scenario about terminal signals or keys that makes sense on both platforms bel
 The suite runs on Linux, macOS and Windows.
 A test that needs something that not every platform offers carries a marker,
 instead of a `skipif` on `sys.platform`.
-`CAPABILITY_MARKERS` in `tests/conftest.py` maps each marker to the predicate that tests for it
+`CAPABILITY_MARKERS` in `stepup/core/pytest.py` maps each marker to the predicate that tests for it
 (mostly those of `stepup/core/platform/oscompat.py`) and to the reason shown for a skipped test.
-Register a new marker under `markers` in `pyproject.toml` as well.
+The plugin registers these markers and `heavy`, which the extensions use,
+and `--strict-markers` turns a misspelled marker into a collection error.
+A new marker is added to `CAPABILITY_MARKERS` only, which is where it is registered.
 
 Write a test so that it runs everywhere before reaching for a marker.
 Behavior that is only observable on one platform, such as the spelling of Windows paths,
@@ -110,7 +112,7 @@ What belongs here instead, because it concerns `tests/test_examples.py` itself:
 
 - An example that needs something that not every platform or configuration offers
   is added to the set named after that capability.
-  `EXAMPLE_MARKERS` maps each set to a marker of `CAPABILITY_MARKERS` in `tests/conftest.py`,
+  `EXAMPLE_MARKERS` maps each set to a marker of `CAPABILITY_MARKERS` in `stepup/core/pytest.py`,
   which skips the example where the capability is missing:
     - `EXAMPLES_REQUIRES_FORKSERVER`: skipped without a forkserver,
       which includes `STEPUP_BUILD_FORKSERVER=0`.

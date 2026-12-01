@@ -10,21 +10,29 @@ that says so, instead of crashing later with an `ImportError` or `AttributeError
 Tests replace these predicates to cover both answers on one platform.
 """
 
+import functools
 import importlib.util
 import multiprocessing
+import os
 import signal
 import socket
 import sys
+import tempfile
+
+from ..path import Path
 
 __all__ = (
     "abort_signals",
     "af_unix_available",
+    "fifo_available",
     "file_modes_available",
     "forkserver_available",
     "perf_available",
     "raw_terminal_available",
     "share_modes_apply",
     "suspend_available",
+    "symlinks_available",
+    "usr_bin_env_available",
     "windows_console_available",
 )
 
@@ -44,6 +52,11 @@ def abort_signals() -> tuple[signal.Signals, ...]:
 def af_unix_available() -> bool:
     """Whether Unix domain sockets exist, which `asyncio` only supports where `socket` does."""
     return hasattr(socket, "AF_UNIX")
+
+
+def fifo_available() -> bool:
+    """Whether FIFOs can be created in the file system, which Windows does not offer."""
+    return hasattr(os, "mkfifo")
 
 
 def file_modes_available() -> bool:
@@ -96,3 +109,23 @@ def share_modes_apply() -> bool:
 def suspend_available() -> bool:
     """Whether a process can be suspended with Ctrl-Z, which needs the job-control signals."""
     return all(hasattr(signal, name) for name in ("SIGTSTP", "SIGSTOP", "SIGCONT"))
+
+
+@functools.cache
+def symlinks_available() -> bool:
+    """Whether this user may create symbolic links, which takes a privilege on Windows.
+
+    The answer is found by creating a link in a temporary directory,
+    once per process.
+    """
+    with tempfile.TemporaryDirectory() as path:
+        try:
+            os.symlink("target", Path(path) / "link")
+        except (OSError, NotImplementedError):
+            return False
+    return True
+
+
+def usr_bin_env_available() -> bool:
+    """Whether the file `/usr/bin/env` exists, as it does on every POSIX system."""
+    return Path("/usr/bin/env").is_file()

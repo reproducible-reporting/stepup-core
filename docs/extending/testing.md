@@ -1,7 +1,8 @@
 ---
 description: >-
   Test a StepUp extension package with the utilities of stepup.core.pytest,
-  which run integration examples and check the coding conventions of StepUp packages.
+  which run integration examples, check the coding conventions of StepUp packages
+  and skip the tests that need a capability the platform lacks.
 ---
 
 # Testing an Extension
@@ -67,3 +68,36 @@ holds test utilities that extension packages can reuse:
     ```python
     pytest_plugins = ("stepup.core.pytest",)
     ```
+
+## Capability and Resource Markers
+
+The plugin registers markers for tests that cannot run everywhere.
+A test that needs a feature which not every platform offers
+carries the marker of that capability, instead of a `skipif` on `sys.platform`:
+
+```python
+import pytest
+
+
+@pytest.mark.requires_symlinks
+def test_link(tmp_path): ...
+```
+
+The plugin skips such a test when the capability is missing, and gives the reason.
+[`CAPABILITY_MARKERS`][stepup.core.pytest.CAPABILITY_MARKERS] lists the markers,
+each with the predicate that tests for its capability.
+Most of these predicates are functions of `stepup.core.platform.oscompat`,
+which code outside the tests can call as well.
+`pytest --markers` shows the description of every marker.
+
+The marker `heavy` is for a test that needs more CPU or memory than a GitHub Actions runner has.
+The plugin only registers it, without deselecting the tests that carry it,
+so that `pytest -m heavy` and an explicit selection keep working as usual.
+A test suite with heavy tests deselects them by default in `pyproject.toml`.
+Together with `--strict-markers`, which turns a misspelled marker into an error,
+the options of pytest then read:
+
+```toml
+[tool.pytest.ini_options]
+addopts = "--strict-markers -m 'not heavy'"
+```

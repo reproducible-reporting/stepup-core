@@ -19,6 +19,15 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
+### Added
+
+- The pytest plugin `stepup.core.pytest` registers the capability markers,
+  such as `requires_symlinks`, and skips a marked test when the capability is missing.
+  They are listed in `CAPABILITY_MARKERS`.
+  The plugin also registers the marker `heavy`, without deselecting the tests that carry it.
+- `symlinks_available()`, `fifo_available()` and `usr_bin_env_available()`
+  in `stepup.core.platform.oscompat`.
+
 ### Changed
 
 - The error of `make_path_out()` for an output path with an unsupported extension

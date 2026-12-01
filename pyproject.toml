@@ -120,20 +120,9 @@ shutdown = "stepup.core.cli.interact:add_shutdown_subcommand"
 status = "stepup.core.cli.status:add_status_subcommand"
 
 [tool.pytest.ini_options]
-addopts = "-n auto --dist worksteal -W error -W ignore::ResourceWarning"
+addopts = "-n auto --dist worksteal --strict-markers -W error -W ignore::ResourceWarning"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-markers = [
-    "requires_af_unix: skip unless Unix domain sockets (socket.AF_UNIX) are available",
-    "requires_fifo: skip unless FIFOs can be created in the file system (os.mkfifo)",
-    "requires_file_modes: skip unless files have permission bits that chmod changes",
-    "requires_forkserver: skip unless the forkserver is available and STEPUP_BUILD_FORKSERVER != 0",
-    "requires_termios: skip unless POSIX terminal control (termios, pty) is available",
-    "requires_suspend: skip unless the job-control signals of Ctrl-Z are available",
-    "requires_symlinks: skip unless the user may create symbolic links",
-    "requires_usr_bin_env: skip unless the file /usr/bin/env exists",
-    "requires_windows_console: skip unless the terminal is a Windows console",
-]
 timeout = 15
 # The test modules in subdirectories import helpers from `tests/core_common.py`.
 pythonpath = ["tests"]

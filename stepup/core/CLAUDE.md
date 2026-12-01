@@ -118,7 +118,7 @@ Keep that page in step with any change to these features.
 which tests for the feature itself instead of for `sys.platform` where Python allows it.
 Code that depends on such a feature calls the predicate,
 and a feature that the user asks for without having it fails with a `UsageError`.
-The tests use the same predicates for the capability markers of `tests/conftest.py`,
+The tests use the same predicates for the capability markers of `stepup/core/pytest.py`,
 see `tests/CLAUDE.md`.
 
 Do not write `sys.platform == "win32"` for a feature that has a predicate,
