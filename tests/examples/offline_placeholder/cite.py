@@ -8,7 +8,7 @@ from stepup.core.api import is_offline
 
 with open("key.txt", encoding="utf-8") as fh:
     key = fh.read().strip()
-if is_offline(declare=True):
+if is_offline(do_amend=True):
     citation = f"[{key}: citation not available offline]\n"
 else:
     with open(f"external/{key}.txt", encoding="utf-8") as fh:

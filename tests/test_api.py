@@ -79,14 +79,14 @@ def test_is_offline(monkeypatch, value, expected):
 
 
 @pytest.mark.parametrize("value", [None, "0", "1"])
-def test_is_offline_declare(monkeypatch, value):
+def test_is_offline_do_amend(monkeypatch, value):
     amended = []
     monkeypatch.setattr("stepup.core.api.amend", lambda **kwargs: amended.append(kwargs))
     if value is None:
         monkeypatch.delenv("STEPUP_BUILD_OFFLINE", raising=False)
     else:
         monkeypatch.setenv("STEPUP_BUILD_OFFLINE", value)
-    assert is_offline(declare=True) is (value == "1")
+    assert is_offline(do_amend=True) is (value == "1")
     assert amended == [{"env": "STEPUP_BUILD_OFFLINE"}]
 
 

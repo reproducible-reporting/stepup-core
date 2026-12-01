@@ -823,7 +823,7 @@ def _raise_if_recheck_offline(step_label: str, env_deps: Collection[str]) -> Non
         raise GraphError(
             f"Step {step_label} runs at every start, so it cannot depend on STEPUP_BUILD_OFFLINE, "
             "because it would then also run at the first start offline. "
-            "Call is_offline() without declare=True in such a step."
+            "Call is_offline() without do_amend=True in such a step."
         )
 
 

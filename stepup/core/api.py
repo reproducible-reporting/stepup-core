@@ -1652,7 +1652,7 @@ def copy(
     )
 
 
-def is_offline(*, declare: bool = False) -> bool:
+def is_offline(*, do_amend: bool = False) -> bool:
     """Check whether StepUp runs in offline mode.
 
     This reads `STEPUP_BUILD_OFFLINE` from the environment of the step, which the director sets.
@@ -1663,7 +1663,7 @@ def is_offline(*, declare: bool = False) -> bool:
 
     Parameters
     ----------
-    declare
+    do_amend
         When `True`, amend the current step with a dependency on `STEPUP_BUILD_OFFLINE`,
         so that it runs again when StepUp goes offline or back online.
         Pass it only when the successful output of the step depends on the mode,
@@ -1679,9 +1679,9 @@ def is_offline(*, declare: bool = False) -> bool:
     Raises
     ------
     GraphError
-        When `declare` is `True` in a step that runs at every start.
+        When `do_amend` is `True` in a step that runs at every start.
     """
-    if declare:
+    if do_amend:
         amend(env="STEPUP_BUILD_OFFLINE")
     return os.environ.get("STEPUP_BUILD_OFFLINE") == "1"
 

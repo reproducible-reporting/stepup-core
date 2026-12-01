@@ -58,6 +58,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ### Changed
 
+- **Breaking:** The argument `declare` of `is_offline()` is renamed to `do_amend`,
+  the name that `loadns()` and `dumpns()` use for an argument that amends the current step.
 - The argument `overwrite_expected` of `run_example()` in `stepup.core.pytest`
   defaults to `None`, which follows `STEPUP_OVERWRITE_EXPECTED`,
   so a test of an example no longer passes it.
