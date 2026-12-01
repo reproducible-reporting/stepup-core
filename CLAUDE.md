@@ -237,6 +237,9 @@ Some conventions specific to this codebase:
 - In `Parameters` sections, use the **parameter name** as the heading for each parameter.
   Grouping closely related parameters under a combined heading
   (e.g., `stdout, stderr`) is allowed when parameters are better described together.
+- Describe the effect of a boolean parameter or attribute with "When `True`, ..."
+  or "When `False`, ...", not with "If `True`, ..." or "Set to `True` to ...".
+  Write `True` and `False` in backticks wherever they appear in docstring prose.
 
 - In `Returns` sections, use a **semantic name** for the return value, not the type,
   as these are already in the function signature.

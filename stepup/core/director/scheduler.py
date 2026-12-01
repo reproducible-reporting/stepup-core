@@ -823,7 +823,7 @@ class Scheduler:
         step_i
             The node id of the step that just completed.
         succeeded
-            Whether the step reached SUCCEEDED (True) or PENDING/FAILED (False).
+            Whether the step reached SUCCEEDED (`True`) or PENDING/FAILED (`False`).
         """
         self.start_seqs.pop(step_i, None)
         if succeeded:

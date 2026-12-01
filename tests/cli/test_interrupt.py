@@ -106,7 +106,7 @@ def is_alive(pid: int) -> bool:
 
 
 def wait_gone(pid: int, timeout: float) -> bool:
-    """Wait until a process is gone, returning False on timeout."""
+    """Wait until a process is gone, returning `False` on timeout."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline and is_alive(pid):
         time.sleep(0.1)

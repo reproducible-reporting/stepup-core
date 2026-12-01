@@ -231,7 +231,7 @@ async def get_duration_and_tail_time(db: DBSession, step: Step) -> tuple[float, 
 
 
 class TrippingEvent(threading.Event):
-    """A cancel event whose `is_set` starts returning True after `trip_after` polls."""
+    """A cancel event whose `is_set` starts returning `True` after `trip_after` polls."""
 
     def __init__(self, trip_after: int):
         super().__init__()

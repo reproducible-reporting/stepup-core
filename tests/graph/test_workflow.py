@@ -4142,7 +4142,7 @@ async def test_confirm_static_then_absent(wfp: Workflow):
 
 
 async def test_hash_update_observed_unconfirmed(wfp: Workflow):
-    """Drive the (OBSERVED, UNCONFIRMED, True/False) combinations.
+    """Drive the (OBSERVED, UNCONFIRMED, `True`/`False`) combinations.
 
     This is how a declared static file settles:
     the hash job submitted for its `to_check` entry reports what is on disk,
@@ -4184,7 +4184,7 @@ async def test_step_completed_succeeds_with_unconfirmed_product(wfp: Workflow):
 
 
 async def test_step_completed_does_not_raise_on_unconfirmed_product_when_failed(wfp: Workflow):
-    """Step.mark_completed(None, False) must not raise even with a pending UNCONFIRMED product.
+    """`Step.mark_completed(None, False)` must not raise even with a pending UNCONFIRMED product.
 
     A step process killed mid-run (e.g. a Ctrl-C while some other file was still being
     hashed) reaches `completed(None, False)` with a still-UNCONFIRMED declared file. This is
@@ -5836,7 +5836,7 @@ async def test_creator_chain_pending_detects_pending_ancestor(wfp: Workflow):
 
 
 async def test_creator_chain_pending_false_when_nothing_pending(wfp: Workflow):
-    """The creator chain walk returns False (and terminates at Root) when nothing is PENDING."""
+    """The creator chain walk returns `False` (and terminates at Root) when nothing is PENDING."""
     async with wfp.db:
         plan = wfp.find(Step, "./plan.py")
         plan.set_state(StepState.FAILED)

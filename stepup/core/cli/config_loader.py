@@ -697,10 +697,10 @@ class ConfigLoader:
             Argparse parser to patch.
             Argument defaults are mutated in place.
         top_level
-            Set to `True` for the top-level parser,
+            When `True`, `parser` is the top-level parser,
             whose settings are top-level config keys (no section)
             and env vars with no section infix (e.g. `STEPUP_`).
-            If `False` (default), the last word of the parser's `prog` is used as section name
+            When `False` (default), the last word of the parser's `prog` is used as section name
             for config files (e.g., the `[build]` section) and env vars (e.g., `STEPUP_BUILD_`).
             Argparse prefixes a subparser's `prog` with its parent's,
             so `"stepup build"` and `"build"` both select the `"build"` section.

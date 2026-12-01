@@ -445,7 +445,8 @@ class DirectorHandler:
         Parameters
         ----------
         recheck
-            When True, `STEPUP_STARTUP_I` also gets a new value, as at a new start of the director,
+            When `True`, `STEPUP_STARTUP_I` also gets a new value,
+            as at a new start of the director,
             so that the steps that track it run again in the build phase that follows.
             When the director works offline, the value stays the same and a message says so.
 

@@ -93,7 +93,7 @@ def connect(path: StrPath, *, read_only: bool = False, **kwargs: Any) -> sqlite3
     path
         The path to the SQLite database file.
     read_only
-        If True, open the database in read-only mode.
+        When `True`, open the database in read-only mode.
         Otherwise, open it in read-write mode (creating it if it doesn't exist).
     kwargs
         Additional keyword arguments to pass to `sqlite3.connect()`.
@@ -463,7 +463,7 @@ class _Held:
     """The connection that was acquired."""
 
     opened_transaction: bool = attrs.field()
-    """True when a transaction was opened, False when statements run in autocommit mode."""
+    """`True` when a transaction was opened, `False` when statements run in autocommit mode."""
 
 
 @attrs.define
@@ -554,8 +554,8 @@ class DBSession:
         Parameters
         ----------
         opened_transaction
-            True when the caller opens a transaction on the connection,
-            False when it runs statements in autocommit mode.
+            When `True`, the caller opens a transaction on the connection,
+            otherwise it runs statements in autocommit mode.
 
         Raises
         ------
@@ -678,9 +678,9 @@ class DBSession:
             The SQL statement to run.
         args
             The arguments of one execution,
-            or the list of argument sets when `many` is True.
+            or the list of argument sets when `many` is `True`.
         many
-            True to run the statement with `executemany()`, False to use `execute()`.
+            When `True`, the statement runs with `executemany()`, otherwise with `execute()`.
 
         Returns
         -------
@@ -757,9 +757,9 @@ class DBSession:
         Returns
         -------
         is_fresh
-            True if the database was empty before the scripts ran,
+            `True` if the database was empty before the scripts ran,
             either because it was new or because it was wiped over a schema version mismatch.
-            False if it already contained the expected schema.
+            `False` if it already contained the expected schema.
 
         Raises
         ------

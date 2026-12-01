@@ -32,7 +32,7 @@ async def update_startup_i(workflow: Workflow, reporter: ReporterClient, *, offl
     reporter
         Where the offline message is reported.
     offline
-        When True, the value stays the same, and a message tells the user so.
+        When `True`, the value stays the same, and a message tells the user so.
         Without that message, an offline start or recheck
         could not be told apart from one with nothing to do.
 

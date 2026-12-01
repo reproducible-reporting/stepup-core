@@ -255,7 +255,7 @@ def search_consuming_paths(
         They are included in the results themselves,
         subject to the same filtering as the paths depending on them.
     detached_only
-        When True only detached (volatile) output paths are searched for.
+        When `True`, only detached (volatile) output paths are searched for.
 
     Returns
     -------

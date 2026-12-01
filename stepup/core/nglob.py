@@ -329,7 +329,7 @@ class NamedGlob:
         return files[0]
 
     def __bool__(self) -> bool:
-        """True when the `results` attribute is not empty."""
+        """Return `True` when the `results` attribute is not empty."""
         return len(self._results) > 0
 
     def __iter__(self) -> Iterator[Path | NamedGlobMatch]:
@@ -347,7 +347,7 @@ def has_any_wildcards(pattern: str) -> bool:
 def has_trailing_recursive_wildcard(pattern: str) -> bool:
     """Test if a glob pattern ends with a recursive `**` wildcard.
 
-    True when the pattern is exactly `**`, or its last path component is `**` (e.g. `src/**`).
+    `True` when the pattern is exactly `**`, or its last path component is `**` (e.g. `src/**`).
     A `**` earlier in the pattern (leading or middle, e.g. `**/src/x` or `src/**/x`) does not count.
     """
     return RE_TRAILING_RECURSIVE_WILD.search(pattern) is not None
@@ -413,7 +413,7 @@ def convert_nglob_to_regex(
         A dictionary mapping names to glob patterns.
         If a name is not present, `*` is used as default.
     allow_names
-        When set to `False`, named wildcards are not allowed.
+        When `False`, named wildcards are not allowed.
 
     Returns
     -------

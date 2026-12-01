@@ -264,11 +264,11 @@ class Node:
         return result
 
     def in_graph(self) -> bool:
-        """True when the node is still present in the database."""
+        """Return `True` when the node is still present in the database."""
         return self.db.execute("SELECT 1 FROM node WHERE i = ?", (self.i,)).fetchone() is not None
 
     def is_detached(self) -> bool:
-        """True when the node or its creator (recursively) lost its creator node."""
+        """Return `True` when the node or its creator (recursively) lost its creator node."""
         row = self.db.execute("SELECT detached FROM node WHERE i = ?", (self.i,)).fetchone()
         return bool(row[0])
 

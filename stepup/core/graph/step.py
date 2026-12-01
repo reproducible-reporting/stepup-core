@@ -1333,12 +1333,12 @@ class Step(Node):
         new_hash
             The new digest of the completed step if the step was successful, `None` otherwise.
         wants_defer
-            True if the step wants to be deferred, False otherwise.
+            Whether the step wants to be deferred.
 
         Returns
         -------
         interrupted_defer
-            True if deferral has been interrupted because the cap was exceeded, False otherwise.
+            `True` if deferral has been interrupted because the cap was exceeded, `False` otherwise.
         """
         interrupted_defer = False
         if new_hash is None:

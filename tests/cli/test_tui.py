@@ -583,7 +583,7 @@ def test_build_director_argv_plain_boolean_flags(attr: str, flag: str) -> None:
 def test_build_director_argv_inverted_boolean_flags(
     attr: str, true_flag: str | None, false_flag: str
 ) -> None:
-    """An inverted flag (default True) only appears as `--no-...` when the argument is False."""
+    """An inverted flag (default `True`) only appears as `--no-...` when the argument is `False`."""
     argv_true = _call_build_director_argv(_base_build_args(**{attr: True}))
     argv_false = _call_build_director_argv(_base_build_args(**{attr: False}))
     if true_flag is not None:

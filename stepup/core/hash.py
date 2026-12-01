@@ -117,8 +117,8 @@ def compute_file_digest(
         The file or symbolic link of which the hash must be computed.
     follow_symlinks
         What to hash when `path` is a symbolic link.
-        If True (default), the contents of the file it points to.
-        If False, the link target as stored in the link itself, encoded as UTF-8.
+        When `True` (default), the contents of the file it points to.
+        When `False`, the link target as stored in the link itself, encoded as UTF-8.
         A link therefore has two unrelated digests, one per setting,
         which are never comparable.
         This argument has no effect on a path that is not a symbolic link.

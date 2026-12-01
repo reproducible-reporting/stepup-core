@@ -1061,7 +1061,7 @@ class Workflow(Trellis):
         Parameters
         ----------
         increment
-            When False, the number of the previous start or recheck is kept,
+            When `False`, the number of the previous start or recheck is kept,
             so that no step that tracks `STEPUP_STARTUP_I` runs again merely because of it.
             A new database gets `1` either way.
 
@@ -1307,8 +1307,8 @@ class Workflow(Trellis):
         Returns
         -------
         has_output
-            True if any active step produces a regular output under `dir_path`, False otherwise.
-            False therefore means the directory target names a place nothing is built.
+            `True` if any active step produces a regular output under `dir_path`, `False` otherwise.
+            `False` therefore means the directory target names a place nothing is built.
 
         Notes
         -----
@@ -1818,7 +1818,7 @@ class Workflow(Trellis):
         path
             The path of the file that should supply to the step.
         require_new_edge
-            When `True` the (file, step) dependency edge must not exist yet.
+            When `True`, the (file, step) dependency edge must not exist yet.
             If it does, a `GraphError` is raised.
 
         Returns
@@ -1898,7 +1898,7 @@ class Workflow(Trellis):
             The paths of the files that should supply to the step.
             Duplicates are not allowed.
         require_new_edge
-            When `True` none of the (file, step) dependency edges is allowed to exist already.
+            When `True`, none of the (file, step) dependency edges is allowed to exist already.
             If one does, a `GraphError` is raised.
 
         Returns

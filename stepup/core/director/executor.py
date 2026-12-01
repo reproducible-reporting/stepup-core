@@ -112,7 +112,7 @@ class Executor:
     """Flag to explain why a step is rerun rather than skipped, or vice versa."""
 
     keep_going: bool = attrs.field(kw_only=True)
-    """If `True`, do not drain the scheduler when a step fails."""
+    """When `True`, the scheduler is not drained when a step fails."""
 
     live_progress: bool = attrs.field(kw_only=True)
     """Whether the reporter is an interactive terminal that wants live step-count updates."""

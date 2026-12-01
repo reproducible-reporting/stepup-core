@@ -86,7 +86,7 @@ def wait_for_output(host: ConsoleHost, text: str) -> None:
 
 
 def wait_gone(pid: int, timeout: float) -> bool:
-    """Wait until a process is gone, returning False on timeout."""
+    """Wait until a process is gone, returning `False` on timeout."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline and is_process_running(pid):
         time.sleep(0.1)

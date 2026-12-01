@@ -81,7 +81,7 @@ class ServeConfig:
 
     keep_going: bool = attrs.field(default=False)
     """Whether to keep dispatching new steps after another step has failed (like `make -k`).
-    If False (default), the scheduler starts draining after the first failure;
+    When `False` (default), the scheduler starts draining after the first failure;
     steps already running are still allowed to finish."""
 
     fix_epoch: bool = attrs.field(default=True)
@@ -90,7 +90,7 @@ class ServeConfig:
 
     offline: bool = attrs.field(default=False)
     """Whether external data cannot be reached.
-    If True, `STEPUP_STARTUP_I` keeps its value, at startup and at every recheck,
+    When `True`, `STEPUP_STARTUP_I` keeps its value, at startup and at every recheck,
     and the steps find `STEPUP_BUILD_OFFLINE=1` in their environment."""
 
     write_joblog: bool = attrs.field(default=False)
@@ -104,7 +104,7 @@ class ServeConfig:
     do_watch: bool = attrs.field(default=False)
     """Whether to alternate between build and watch phases
     until an RPC to shut down is received.
-    If False, the director exits after a single build phase."""
+    When `False`, the director exits after a single build phase."""
 
     watch_first: bool = attrs.field(default=False)
     """Whether to restart the builder after the watcher sees the first file change."""
@@ -223,7 +223,7 @@ async def serve(
         Whether to install handlers for the signals that abort the build
         (see `stepup.core.platform.oscompat.abort_signals` and `DirectorHandler.interrupt`)
         and, where a process can be suspended, for `SIGTSTP` (see `DirectorHandler.suspend`).
-        Set to False when running the director inside another process (e.g. the test suite),
+        Set to `False` when running the director inside another process (e.g. the test suite),
         where hijacking the process-wide signal handlers is not wanted.
 
     Returns

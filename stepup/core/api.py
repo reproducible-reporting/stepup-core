@@ -1706,16 +1706,16 @@ def getenv(
     default
         The value to return when the environment variable is unset.
     path
-        Set to `True` if the variable taken from the environment is assumed to be a path.
+        When `True`, the variable taken from the environment is assumed to be a path.
         A `Path` instance will be returned.
         Shell variables are substituted (once) in such paths.
     back
-        Set to `True` to translate the path back to the current working directory.
+        When `True`, the path is translated back to the current working directory.
         If the path is relative, it is assumed to be relative to StepUp's working directory.
         It will be translated to become relative to the current working directory.
         This implies `path=True`.
     multi
-        Set to `True` if the variable is a list of paths.
+        When `True`, the variable is a list of paths.
         The paths are split on `os.pathsep`, which is `:` on POSIX systems and `;` on Windows,
         and returned as a list of `Path` instances.
         This implies `path=True`.
@@ -1724,9 +1724,9 @@ def getenv(
     -------
     value
         The value of the environment variable.
-        If `path` is set to `True`, this is a `Path` instance.
-        If `back` is set to `True`, this is a translated `Path` instance.
-        If `multi` is set to `True`, this is a list of `Path` instances.
+        When `path` is `True`, this is a `Path` instance.
+        When `back` is `True`, this is a translated `Path` instance.
+        When `multi` is `True`, this is a list of `Path` instances.
         Otherwise, the result is a string.
         All path variables are normalized.
 
@@ -1864,7 +1864,7 @@ def loadns(
         Such a file is executed with its parent directory as working directory,
         so a relative `Path` in it is interpreted relative to that parent directory.
     do_amend
-        If `True`, the current step is amended with the files as input dependencies
+        When `True`, the current step is amended with the files as input dependencies
         before they are read,
         so that the step is deferred until the files built by other steps are available.
 
@@ -1937,7 +1937,7 @@ def dumpns(path: StrPath, data: dict[str, Any] | SimpleNamespace, *, do_amend: b
         A `dict` or `SimpleNamespace` of variables to write.
         `cattrs`-supported types (attrs classes, dataclasses) are unstructured automatically.
     do_amend
-        If `True`, the step is amended with the output file before writing.
+        When `True`, the step is amended with the output file before writing.
 
     Raises
     ------
