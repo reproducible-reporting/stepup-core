@@ -233,6 +233,17 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   "Checking Arguments" in the guide for API functions of extensions
   asks to check the extension of every path argument whose format is known,
   also when a step would not fail on a file with another extension.
+- `run_subprocess()` in `stepup.core.extapi` raises a `ProgramFailedError`
+  for a program that fails, when `check=True`,
+  with a message such as "typst failed with exit status 1.",
+  and a `ProgramNotFoundError` for a program that is not found,
+  with a message such as "Cannot start typst: No such file or directory."
+  Both classes are new in `stepup.core.exceptions` and derive from `ReportedError`,
+  so a console script reports them as a message without a traceback.
+  They remain a `subprocess.CalledProcessError` and a `FileNotFoundError`, respectively,
+  so existing `except` clauses keep catching them.
+  A missing working directory still raises a plain `FileNotFoundError`,
+  because it points at a bug in the caller.
 
 ### Removed
 

@@ -3,6 +3,7 @@
 """Tests for stepup.core.extapi."""
 
 import contextlib
+import errno
 import hashlib
 import math
 import os
@@ -14,7 +15,15 @@ import attrs
 import pytest
 
 from stepup.core import api, extapi
-from stepup.core.exceptions import ConfigError, PathError, ReportedError, StepUpError, UsageError
+from stepup.core.exceptions import (
+    ConfigError,
+    PathError,
+    ProgramFailedError,
+    ProgramNotFoundError,
+    ReportedError,
+    StepUpError,
+    UsageError,
+)
 from stepup.core.extapi import (
     _stream_for_record,
     check_in_step,
@@ -74,7 +83,9 @@ def test_console_script_debug(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Ca
     assert capsys.readouterr().err == ""
 
 
-@pytest.mark.parametrize("exc", [UsageError("Bug."), ValueError("Bug."), KeyboardInterrupt()])
+@pytest.mark.parametrize(
+    "exc", [UsageError("Bug."), ValueError("Bug."), FileNotFoundError("Bug."), KeyboardInterrupt()]
+)
 def test_console_script_keeps_other_errors(exc: BaseException, capsys: pytest.CaptureFixture):
     with pytest.raises(type(exc)):
         _make_main(exc)()
@@ -218,13 +229,82 @@ def test_run_subprocess_records_success(monkeypatch):
 
 
 def test_run_subprocess_check_records_before_raise(monkeypatch):
-    """A failing command is recorded before check raises CalledProcessError."""
+    """A failing command is recorded before check raises ProgramFailedError."""
     recorded = []
     monkeypatch.setattr(extapi, "record_subprocess", lambda cmd, rc, **kw: recorded.append(rc))
-    with pytest.raises(subprocess.CalledProcessError):
-        run_subprocess(shlex.join([sys.executable, "-c", "import sys; sys.exit(1)"]))
+    code = "import sys; print('out'); sys.exit(1)"
+    cmd = shlex.join([sys.executable, "-c", code])
+    with pytest.raises(ProgramFailedError) as exc_info:
+        run_subprocess(cmd)
     # The non-zero return code was recorded even though the call raised.
     assert recorded == [1]
+    exc = exc_info.value
+    assert isinstance(exc, subprocess.CalledProcessError)
+    assert isinstance(exc, ReportedError)
+    assert exc.program == sys.executable
+    assert exc.returncode == 1
+    assert exc.cmd == cmd
+    assert exc.stdout == "out\n"
+    assert str(exc) == f"{sys.executable} failed with exit status 1."
+
+
+def test_run_subprocess_check_shell(monkeypatch):
+    """The message of a failing shell command shows the command instead of the program."""
+    monkeypatch.setattr(extapi, "record_subprocess", lambda *a, **k: None)
+    with pytest.raises(ProgramFailedError) as exc_info:
+        run_subprocess("exit 3", shell=True)
+    assert exc_info.value.program is None
+    assert str(exc_info.value) == "The shell command failed with exit status 3: exit 3"
+
+
+@pytest.mark.parametrize("check", [True, False])
+def test_run_subprocess_program_not_found(monkeypatch, check: bool):
+    monkeypatch.setattr(extapi, "record_subprocess", lambda *a, **k: None)
+    with pytest.raises(ProgramNotFoundError) as exc_info:
+        run_subprocess("stepup-no-such-program --spam", check=check)
+    exc = exc_info.value
+    assert isinstance(exc, FileNotFoundError)
+    assert isinstance(exc, ReportedError)
+    assert exc.program == "stepup-no-such-program"
+    assert exc.filename == "stepup-no-such-program"
+    assert str(exc).startswith("Cannot start stepup-no-such-program: ")
+
+
+def test_run_subprocess_interpreter_not_found(monkeypatch):
+    """An error of `popen_args()` names the program and the missing interpreter."""
+
+    def popen_args(*args, **kwargs):
+        raise FileNotFoundError(errno.ENOENT, "Interpreter of the script not found on PATH", "perl")
+
+    monkeypatch.setattr(extapi, "popen_args", popen_args)
+    with pytest.raises(ProgramNotFoundError) as exc_info:
+        run_subprocess("./script.pl")
+    assert str(exc_info.value) == (
+        "Cannot start ./script.pl: Interpreter of the script not found on PATH: perl."
+    )
+
+
+def test_run_subprocess_workdir_not_found(monkeypatch, path_tmp):
+    """A missing working directory is not reported as a missing program."""
+    monkeypatch.setattr(extapi, "record_subprocess", lambda *a, **k: None)
+    monkeypatch.setenv("STEPUP_ROOT", path_tmp)
+    monkeypatch.chdir(path_tmp)
+    with pytest.raises(OSError) as exc_info:
+        run_subprocess(shlex.join([sys.executable, "-c", ""]), workdir="no-such-dir")
+    assert not isinstance(exc_info.value, ReportedError)
+
+
+def test_run_subprocess_program_not_found_in_console_script(capsys):
+    @console_script("my-prog")
+    def main():
+        run_subprocess("stepup-no-such-program")
+
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+    assert exc_info.value.code == 1
+    assert capsys.readouterr().err.startswith(
+        "my-prog: error: Cannot start stepup-no-such-program: "
+    )
 
 
 def test_run_subprocess_no_check(monkeypatch):

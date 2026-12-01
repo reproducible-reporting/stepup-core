@@ -671,9 +671,14 @@ This gives you the opportunity to prepare a convenient human-readable command st
 `run_subprocess()` captures the subprocess's standard output and error into
 the returned `CompletedProcess` object (`cp.stdout` and `cp.stderr`).
 
-When `check=True`, `run_subprocess()` raises a `subprocess.CalledProcessError` if the subprocess
+When `check=True`, `run_subprocess()` raises a
+[`ProgramFailedError`][stepup.core.exceptions.ProgramFailedError] if the subprocess
 exits with a non-zero return code, after recording the invocation in the workflow database.
 In this case, it also writes out the subprocess's standard output and error.
+A program that is not found raises a
+[`ProgramNotFoundError`][stepup.core.exceptions.ProgramNotFoundError], also when `check=False`.
+A console script reports both errors as a message without a traceback,
+as explained in [Errors](console_scripts.md#errors).
 
 Wrappers that need streaming output or `Popen`-style pipe interaction
 run the subprocess themselves using the built-in `subprocess` module and record it afterwards with

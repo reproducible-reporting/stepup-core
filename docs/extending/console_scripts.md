@@ -194,6 +194,8 @@ as an extra base, so that it does not have to be converted in every script.
 and [`ConfigError`][stepup.core.exceptions.ConfigError] of StepUp Core do so,
 e.g. for an invalid argument of a function in `stepup.core.path`
 or an invalid environment variable.
+So do the errors that [`run_subprocess()`][stepup.core.extapi.run_subprocess] raises
+for a program that fails or is not found.
 
 Any other exception that leaves `main()` keeps its traceback, because it points at a bug.
 For the same reason, a console script does not raise a

@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 """Exceptions used in StepUp."""
 
+import signal
+import subprocess
+
 __all__ = (
     "AmendWhileHoldingError",
     "CgroupError",
@@ -16,6 +19,8 @@ __all__ = (
     "InputNotFoundError",
     "NotARegularFileError",
     "PathError",
+    "ProgramFailedError",
+    "ProgramNotFoundError",
     "RPCClientUnusableError",
     "RPCError",
     "ReportedError",
@@ -49,6 +54,80 @@ class ReportedError(Exception):
     It is not a base of `UsageError` itself,
     which is meant for errors in `plan.py` and other local scripts of a workflow.
     """
+
+
+class ProgramFailedError(subprocess.CalledProcessError, ReportedError):
+    """An external program ended with a nonzero exit status.
+
+    The message names the program and its exit status, e.g. `typst failed with exit status 1.`,
+    or the signal that terminated it.
+    `subprocess.CalledProcessError` is kept in the bases,
+    so that code catching it keeps catching this too.
+
+    Parameters
+    ----------
+    program
+        The program as written in the command, or `None` for a command that a shell runs.
+    returncode, cmd, output, stderr
+        The arguments of `subprocess.CalledProcessError`.
+    """
+
+    def __init__(
+        self,
+        program: str | None,
+        returncode: int,
+        cmd: str,
+        output: str | bytes | None = None,
+        stderr: str | bytes | None = None,
+    ):
+        super().__init__(returncode, cmd, output, stderr)
+        self.program = program
+        """The program as written in the command, or `None` for a command that a shell runs."""
+
+    def __str__(self) -> str:
+        if self.returncode < 0:
+            try:
+                name = signal.Signals(-self.returncode).name
+            except ValueError:
+                name = str(-self.returncode)
+            what = f"was terminated by signal {name}"
+        else:
+            what = f"failed with exit status {self.returncode}"
+        if self.program is None:
+            return f"The shell command {what}: {self.cmd}"
+        return f"{self.program} {what}."
+
+
+class ProgramNotFoundError(FileNotFoundError, ReportedError):
+    """An external program cannot be started, because it or its interpreter is missing.
+
+    The message names the program, and also the missing file when that is another one,
+    e.g. the interpreter of the program.
+    `FileNotFoundError` is kept in the bases,
+    so that code catching it keeps catching this too.
+
+    Parameters
+    ----------
+    program
+        The program as written in the command.
+    errno, strerror, filename
+        The arguments of `FileNotFoundError`,
+        where `filename` is the file that is missing.
+    """
+
+    def __init__(self, program: str, errno: int, strerror: str, filename: str):
+        super().__init__(errno, strerror, filename)
+        self.program = program
+        """The program as written in the command."""
+
+    def __reduce__(self):
+        # `OSError` pickles only `errno` and `strerror`, which do not match `__init__`.
+        return (type(self), (self.program, self.errno, self.strerror, self.filename))
+
+    def __str__(self) -> str:
+        if self.filename == self.program:
+            return f"Cannot start {self.program}: {self.strerror}."
+        return f"Cannot start {self.program}: {self.strerror}: {self.filename}."
 
 
 #

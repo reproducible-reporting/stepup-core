@@ -18,7 +18,14 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, ParamSpec, TypeVar
 
 from .api import get_amended_info, get_info, get_job_i, get_rpc_client, getenv
-from .exceptions import ConfigError, PathError, ReportedError, StepUpError
+from .exceptions import (
+    ConfigError,
+    PathError,
+    ProgramFailedError,
+    ProgramNotFoundError,
+    ReportedError,
+    StepUpError,
+)
 from .path import Path, StrPath, coerce_path, get_here, get_root, get_stepup_root, translate
 from .platform.popen import popen_args
 from .stepinfo import StepInfo, dump_step_info
@@ -513,7 +520,7 @@ def run_subprocess(
         Enables shell features such as pipes, redirections, and glob expansion.
         The flag is also recorded for display purposes.
     check
-        When `True`, a `subprocess.CalledProcessError` is raised on a non-zero exit code.
+        When `True`, a `ProgramFailedError` is raised on a non-zero exit code.
         The invocation is recorded **before** this check, so a failing subprocess is still archived.
         In case of such a failure, the subprocess's standard output and error are printed
         to the caller's standard output and error stream.
@@ -533,12 +540,17 @@ def run_subprocess(
 
     Raises
     ------
-    subprocess.CalledProcessError
+    ProgramFailedError
         When `check` is `True` and the subprocess exits with a non-zero return code.
+        It is a `subprocess.CalledProcessError` and a `ReportedError`.
+    ProgramNotFoundError
+        When the program, or the interpreter of a script, is not found.
+        It is a `FileNotFoundError` and a `ReportedError`.
     ConfigError
         When `shell` is `True` and no POSIX shell is found.
     OSError
-        When the subprocess cannot be started, e.g. because the program does not exist.
+        When the subprocess cannot be started for another reason,
+        e.g. because the program is not executable or the working directory does not exist.
     TypeError
         When `stdin` is not `str`, `bytes` or `None`,
         or when `stdin` is inconsistent with the `text` flag.
@@ -551,21 +563,35 @@ def run_subprocess(
     run_env = child_env(workdir)
     if env_overrides is not None:
         run_env.update(env_overrides)
-    cp = subprocess.run(
-        popen_args(cmd if shell else shlex.split(cmd), shell=shell, env=run_env, cwd=workdir),
-        cwd=workdir,
-        env=run_env,
-        input=stdin,
-        stdin=None if stdin is not None else subprocess.DEVNULL,
-        capture_output=True,
-        text=text,
-        # Ignoring decoding errors is useful to deal with ill-behaved subprocesses like LaTeX.
-        # A non-`None` `encoding` or `errors` switches `Popen` to text mode by itself,
-        # so both must stay `None` in binary mode.
-        encoding="utf-8" if text else None,
-        errors="ignore" if text else None,
-        check=False,  # handled below, so the subprocess can be recorded with its return code
-    )
+    command = cmd if shell else shlex.split(cmd)
+    try:
+        args = popen_args(command, shell=shell, env=run_env, cwd=workdir)
+    except FileNotFoundError as exc:
+        # Such an error is about the program or its interpreter, see `popen_args()`.
+        program = exc.filename if shell else command[0]
+        raise ProgramNotFoundError(program, exc.errno, exc.strerror, exc.filename) from exc
+    try:
+        cp = subprocess.run(
+            args,
+            cwd=workdir,
+            env=run_env,
+            input=stdin,
+            stdin=None if stdin is not None else subprocess.DEVNULL,
+            capture_output=True,
+            text=text,
+            # Ignoring decoding errors is useful to deal with ill-behaved subprocesses like LaTeX.
+            # A non-`None` `encoding` or `errors` switches `Popen` to text mode by itself,
+            # so both must stay `None` in binary mode.
+            encoding="utf-8" if text else None,
+            errors="ignore" if text else None,
+            check=False,  # handled below, so the subprocess can be recorded with its return code
+        )
+    except FileNotFoundError as exc:
+        # A missing working directory raises the same error, with the directory as `filename`.
+        # It is left alone, because the working directory is chosen by the caller.
+        if not isinstance(args, list) or exc.filename != args[0]:
+            raise
+        raise ProgramNotFoundError(args[0], exc.errno, exc.strerror, exc.filename) from exc
     record_subprocess(
         cmd,
         cp.returncode,
@@ -581,7 +607,8 @@ def run_subprocess(
             sys.stdout.write(cp.stdout if text else cp.stdout.decode())
         if cp.stderr:
             sys.stderr.write(cp.stderr if text else cp.stderr.decode())
-        raise subprocess.CalledProcessError(cp.returncode, cmd, cp.stdout, cp.stderr)
+        program = None if shell else command[0]
+        raise ProgramFailedError(program, cp.returncode, cmd, cp.stdout, cp.stderr)
     return cp
 
 
