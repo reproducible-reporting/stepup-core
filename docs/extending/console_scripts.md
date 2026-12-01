@@ -31,11 +31,13 @@ my-prog = "your.package:main_function"
 This can be paired with a [custom API function](api.md), e.g. in `your.package.api`:
 
 ```python
-from stepup.core.api import run
+from stepup.core.api import run, shq
+from stepup.core.path import StrPath
+from stepup.core.stepinfo import StepInfo
 
 
-def my_prog(arg1, arg2):
-    run(f"my-prog {arg1} {arg2}")
+def my_prog(path_inp: StrPath, dest: StrPath) -> StepInfo:
+    return run(f"my-prog {shq(path_inp)} {shq(dest)}", inp=path_inp, out=dest)
 ```
 
 When a user calls `my_prog()` in a workflow `plan.py`,

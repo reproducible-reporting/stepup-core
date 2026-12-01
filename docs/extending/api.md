@@ -527,10 +527,12 @@ For example, an API function defines a download step that runs at every start:
 
 ```python
 from stepup.core.api import run, shq
+from stepup.core.path import StrPath
+from stepup.core.stepinfo import StepInfo
 
 
-def download(url: str, dst: str):
-    return run(f"my-download {shq(url)} {shq(dst)}", out=dst, recheck=True)
+def download(url: str, dest: StrPath) -> StepInfo:
+    return run(f"my-download {shq(url)} {shq(dest)}", out=dest, recheck=True)
 ```
 
 The console script `my-download` (see [Console Scripts](console_scripts.md)) starts as follows:
@@ -543,13 +545,13 @@ from stepup.core.path import Path
 
 
 def main():
-    url, dst = sys.argv[1:]
+    url, dest = sys.argv[1:]
     if is_offline():
-        if not Path(dst).is_file():
-            sys.exit(f"Working offline, so {dst} cannot be downloaded.")
-        print(f"Working offline, keeping {dst}.")
+        if not Path(dest).is_file():
+            sys.exit(f"Working offline, so {dest} cannot be downloaded.")
+        print(f"Working offline, keeping {dest}.")
         return
-    # Download the data, and rewrite dst only when its content differs.
+    # Download the data, and rewrite dest only when its content differs.
     ...
 ```
 
