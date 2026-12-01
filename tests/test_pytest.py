@@ -22,12 +22,15 @@ from stepup.core.pytest import (
     ConventionTests,
     EnvVarTests,
     OutputRule,
+    RunCall,
     _api_violations,
     _is_path_annotation,
     finalize_output,
     install_example_rc,
     mask_file_modes,
     normalize_reporter_output,
+    overwrite_expected_requested,
+    record_run,
     remove_digests,
     run_stepup_config,
     select_output_rule,
@@ -210,6 +213,60 @@ def test_finalize_output(monkeypatch: pytest.MonkeyPatch, path_tmp: Path):
     monkeypatch.chdir(path_tmp)
     text = f"Changing to {workdir}/sub  \nFile {path_tmp}/plan.py\t\n\n\n"
     assert finalize_output(text, workdir) == "Changing to ${CASE}/sub\nFile ${PWD}/plan.py"
+
+
+def test_path_tmp(path_tmp: Path, tmp_path: pathlib.Path):
+    assert isinstance(path_tmp, Path)
+    assert path_tmp == Path(tmp_path)
+    assert "\\" not in path_tmp
+
+
+@pytest.mark.parametrize(
+    ("value", "requested"), [(None, False), ("1", True), ("yes", True), ("0", False), ("no", False)]
+)
+def test_overwrite_expected_requested(monkeypatch, value: str | None, requested: bool):
+    if value is None:
+        monkeypatch.delenv("STEPUP_OVERWRITE_EXPECTED", raising=False)
+    else:
+        monkeypatch.setenv("STEPUP_OVERWRITE_EXPECTED", value)
+    assert overwrite_expected_requested() is requested
+
+
+def test_overwrite_expected_requested_invalid(monkeypatch):
+    monkeypatch.setenv("STEPUP_OVERWRITE_EXPECTED", "maybe")
+    with pytest.raises(ValueError):
+        overwrite_expected_requested()
+
+
+def _real_run(command, **kwargs):
+    raise AssertionError("The real run() must not be called.")
+
+
+@pytest.fixture
+def fake_api_module(monkeypatch) -> types.ModuleType:
+    """An importable API module, whose function `spam` returns the result of `run()`."""
+    module = types.ModuleType("fake_api")
+    module.run = _real_run
+    module.spam = lambda path: module.run(f"spam {path}", inp=[path], optional=True)
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    return module
+
+
+@pytest.mark.parametrize("by_name", [True, False])
+def test_record_run(monkeypatch, fake_api_module: types.ModuleType, by_name: bool):
+    calls = record_run(monkeypatch, "fake_api" if by_name else fake_api_module)
+    result = fake_api_module.spam("a.txt")
+    assert calls == [RunCall("spam a.txt", {"inp": ["a.txt"], "optional": True})]
+    assert result is calls[0]
+    fake_api_module.spam("b.txt")
+    assert [call.command for call in calls] == ["spam a.txt", "spam b.txt"]
+    monkeypatch.undo()
+    assert fake_api_module.run is _real_run
+
+
+def test_record_run_without_run(monkeypatch):
+    with pytest.raises(AttributeError):
+        record_run(monkeypatch, types.ModuleType("fake_api"))
 
 
 def test_select_output_rule():

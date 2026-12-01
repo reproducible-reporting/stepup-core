@@ -12,6 +12,7 @@ import importlib.resources
 import importlib.util
 import inspect
 import os
+import pathlib
 import re
 import shlex
 import shutil
@@ -21,14 +22,16 @@ import sys
 import types
 import typing
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import TextIO
+from typing import Any, TextIO
 
 import attrs
 import pytest
 
+from .api import CommandArg
 from .cli.director_log import scan_director_log
 from .cli.env_vars_loader import core_env_vars
 from .constants import DIRECTOR_LOG, STEPUP_DIR
+from .converters import boolean
 from .env_vars import EnvVarRegistry
 from .path import Path
 from .platform.oscompat import (
@@ -53,6 +56,7 @@ __all__ = (
     "CAPABILITY_MARKERS",
     "EXAMPLE_RC",
     "EXAMPLE_TIMEOUT",
+    "EXAMPLE_TIMEOUT_MARK",
     "GRAPH_OUTPUT",
     "HEAVY_MARKER",
     "OUTPUT_RULES",
@@ -60,8 +64,11 @@ __all__ = (
     "ConventionTests",
     "EnvVarTests",
     "OutputRule",
+    "RunCall",
     "mask_reporter_output",
     "normalize_reporter_output",
+    "overwrite_expected_requested",
+    "record_run",
     "remove_digests",
     "remove_hashes",
     "run_example",
@@ -181,6 +188,16 @@ def pytest_collection_modifyitems(items: list[pytest.Item]):
                 item.add_marker(skip)
 
 
+@pytest.fixture
+def path_tmp(tmp_path: pathlib.Path) -> Path:
+    """The temporary directory of the test, as a `Path` of StepUp Core.
+
+    It is the same directory as the one of the fixture `tmp_path`,
+    written with `/` as the only separator, also on Windows.
+    """
+    return Path(tmp_path)
+
+
 def remove_hashes(graph: dict) -> dict:
     """Remove hashes from a JSON representation of the workflow."""
     for node in graph["nodes"]:
@@ -209,6 +226,20 @@ EXAMPLE_STOP_GRACE = 10.0
 It exceeds the `INTERRUPT_GRACE` of the director,
 because the director must stop its steps before it is killed itself:
 they run in sessions of their own, out of reach of the signals sent to the example.
+"""
+
+EXAMPLE_TIMEOUT_MARK = pytest.mark.timeout(2 * EXAMPLE_TIMEOUT)
+"""The timeout of pytest-timeout for a test that calls `run_example()`.
+
+Assign it to `pytestmark` in a module of such tests.
+The budget is twice `EXAMPLE_TIMEOUT`,
+which covers the deadline of the example itself,
+twice `EXAMPLE_STOP_GRACE` to stop what the example left running,
+and the setup and teardown of the test.
+It must stay above the deadline of the example,
+so that a stalled example is reported with its own output instead of a bare timeout.
+`run_example()` cannot set this timeout itself,
+because pytest-timeout reads the marker before the test starts.
 """
 
 EXAMPLE_POLL = 0.05
@@ -441,6 +472,26 @@ OUTPUT_RULES = (REPORTER_OUTPUT, GRAPH_OUTPUT)
 """The rules that `run_example` applies by default."""
 
 
+def overwrite_expected_requested() -> bool:
+    """Tell whether the expected outputs of the tests are to be updated instead of checked.
+
+    This is requested by setting `STEPUP_OVERWRITE_EXPECTED` to a true value, e.g. `1`.
+    A test that compares an output to an expected file
+    writes the output to that file instead when this returns `True`.
+
+    Returns
+    -------
+    requested
+        Whether `STEPUP_OVERWRITE_EXPECTED` is true.
+
+    Raises
+    ------
+    ValueError
+        When the value of `STEPUP_OVERWRITE_EXPECTED` is not a boolean.
+    """
+    return boolean(os.getenv("STEPUP_OVERWRITE_EXPECTED", "0"))
+
+
 def select_output_rule(rules: Sequence[OutputRule], suffix: str) -> OutputRule:
     """Select the first rule whose pattern matches a suffix of an output file name.
 
@@ -465,7 +516,7 @@ def select_output_rule(rules: Sequence[OutputRule], suffix: str) -> OutputRule:
 async def run_example(
     srcdir: Path,
     tmpdir: Path,
-    overwrite_expected: bool = False,
+    overwrite_expected: bool | None = None,
     *,
     rules: Sequence[OutputRule] = OUTPUT_RULES,
 ):
@@ -508,10 +559,15 @@ async def run_example(
         The temporary directory where the example is executed.
     overwrite_expected
         Update the expected outputs in the source with the outputs from the tmpdir.
+        Only the expected files that exist are updated.
+        When `None`, they are updated when `STEPUP_OVERWRITE_EXPECTED` is set to a true value,
+        see `overwrite_expected_requested()`.
     rules
         The rules for the outputs of the example, in order of precedence.
         An output that matches none of them is only finalized.
     """
+    if overwrite_expected is None:
+        overwrite_expected = overwrite_expected_requested()
     workdir = tmpdir / "example"
     shutil.copytree(srcdir, workdir)
     shutil.copy(EXAMPLE_RC, workdir.parent / "example.rc")
@@ -802,6 +858,69 @@ async def run_plan(srcdir: Path, tmpdir: Path):
     )
     await plan_proc.wait()
     assert plan_proc.returncode == 0
+
+
+@attrs.define(frozen=True)
+class RunCall:
+    """A call of `run()`, as recorded by `record_run()`."""
+
+    command: CommandArg = attrs.field()
+    """The command, which is the only positional argument of `run()`."""
+
+    kwargs: dict[str, Any] = attrs.field(factory=dict)
+    """The keyword arguments, as they were passed."""
+
+
+def record_run(monkeypatch: pytest.MonkeyPatch, module: str | types.ModuleType) -> list[RunCall]:
+    """Replace `run()` in a module by a function that only records its calls.
+
+    This tests what the API functions of an extension pass to `run()`,
+    without connecting to a director.
+    The replacement returns the `RunCall` it records, in place of a `StepInfo`,
+    so that a test can check that an API function returns the result of `run()`:
+
+    ```python
+    import pytest
+
+    from stepup.core.pytest import RunCall, record_run
+    from stepup.spam.api import spam
+
+
+    @pytest.fixture
+    def run_calls(monkeypatch) -> list[RunCall]:
+        return record_run(monkeypatch, "stepup.spam.api")
+
+
+    def test_spam(run_calls: list[RunCall]):
+        result = spam("eggs.txt")
+        assert run_calls == [RunCall("sp-spam eggs.txt", {"inp": ["eggs.txt"]})]
+        assert result is run_calls[0]
+    ```
+
+    Parameters
+    ----------
+    monkeypatch
+        The fixture of pytest that undoes the replacement after the test.
+    module
+        The module, or its dotted name, whose global name `run` is replaced.
+        It must already have one, usually imported from `stepup.core.api`.
+
+    Returns
+    -------
+    calls
+        The calls in the order in which they are made, extended by every new call.
+    """
+    if isinstance(module, str):
+        module = importlib.import_module(module)
+    calls = []
+
+    def fake_run(command: CommandArg, **kwargs) -> RunCall:
+        call = RunCall(command, kwargs)
+        calls.append(call)
+        return call
+
+    monkeypatch.setattr(module, "run", fake_run)
+    return calls
 
 
 @functools.cache

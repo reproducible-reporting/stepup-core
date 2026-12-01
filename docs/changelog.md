@@ -45,9 +45,22 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   The attributes `api_module`, `api_exceptions` and `api_long_path_names` adapt the test.
   The conventions are documented in
   [Signatures of API Functions](extending/api.md#signatures-of-api-functions).
+- The pytest plugin `stepup.core.pytest` provides the fixture `path_tmp`,
+  which is the directory of `tmp_path` as a `Path` of StepUp Core.
+  The fixture of the same name in the `conftest.py` of an extension can be removed.
+- `EXAMPLE_TIMEOUT_MARK` in `stepup.core.pytest` is the timeout of pytest-timeout
+  for a test module of integration examples, to be assigned to `pytestmark`.
+- `record_run()` in `stepup.core.pytest` replaces `run()` in an API module
+  by a function that records each call as a `RunCall`, to test the API functions of a package.
+- `overwrite_expected_requested()` in `stepup.core.pytest`
+  tells whether the environment variable `STEPUP_OVERWRITE_EXPECTED` is set to a true value.
+  `stepup config` lists this variable as one of StepUp Core.
 
 ### Changed
 
+- The argument `overwrite_expected` of `run_example()` in `stepup.core.pytest`
+  defaults to `None`, which follows `STEPUP_OVERWRITE_EXPECTED`,
+  so a test of an example no longer passes it.
 - The error of `make_path_out()` for an output path with an unsupported extension
   lists all allowed extensions, marking `ext` as the default, instead of only `ext`.
 

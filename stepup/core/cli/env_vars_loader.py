@@ -62,6 +62,7 @@ def core_env_vars() -> EnvVarRegistry:
         {
             "STEPUP_DEBUG": EnvVarInfo(secret=False, validator=boolean),
             "STEPUP_MAX_OUTPUT_SIZE": EnvVarInfo(secret=False, validator=int),
+            "STEPUP_OVERWRITE_EXPECTED": EnvVarInfo(secret=False, validator=boolean),
             "STEPUP_PATH_FILTER": EnvVarInfo(secret=False, validator=parse_path_filter),
             "STEPUP_ROOT": EnvVarInfo(secret=False),
             "STEPUP_RPC_TRANSPORT": EnvVarInfo(secret=False, validator=parse_rpc_transport),

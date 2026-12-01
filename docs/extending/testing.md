@@ -18,7 +18,8 @@ holds test utilities that extension packages can reuse:
 
 - [`run_example()`][stepup.core.pytest.run_example]
   runs an integration example in a temporary directory
-  and compares the files it produces to the expected ones in the source directory.
+  and compares the files it produces to the expected ones in the source directory,
+  see [below](#integration-examples).
   [`run_plan()`][stepup.core.pytest.run_plan]
   runs the `plan.py` of an example as an ordinary Python script.
 - [`OutputRule`][stepup.core.pytest.OutputRule] tells `run_example()`
@@ -75,6 +76,53 @@ holds test utilities that extension packages can reuse:
 - [`EnvVarTests`][stepup.core.pytest.EnvVarTests]
   checks the [environment variables](env_vars.md) that a package registers,
   see [below](#environment-variables).
+- [`record_run()`][stepup.core.pytest.record_run]
+  records what the API functions of a package pass to `run()`,
+  see [below](#api-functions).
+
+The plugin also provides the fixture `path_tmp`,
+which is the temporary directory of pytest's `tmp_path` as a `Path` of StepUp Core,
+written with `/` as the only separator on every platform.
+
+## Integration Examples
+
+A test module of integration examples needs little more than the call of `run_example()`:
+
+```python
+import pytest
+
+from stepup.core.path import Path
+from stepup.core.pytest import EXAMPLE_TIMEOUT_MARK, run_example
+
+pytestmark = EXAMPLE_TIMEOUT_MARK
+
+
+@pytest.mark.parametrize("name", ["spam", "eggs"])
+@pytest.mark.asyncio
+async def test_example(path_tmp: Path, name: str):
+    await run_example(Path("tests/examples") / name, path_tmp)
+```
+
+[`EXAMPLE_TIMEOUT_MARK`][stepup.core.pytest.EXAMPLE_TIMEOUT_MARK]
+gives each test a timeout of pytest-timeout,
+which is long enough for `run_example()` to report an example that is stuck
+with the output it produced so far.
+The decorator `asyncio` is not needed when `asyncio_mode = "auto"` is set for pytest-asyncio.
+
+When the environment variable `STEPUP_OVERWRITE_EXPECTED` is set to a true value, e.g. `1`,
+`run_example()` writes the outputs to the expected files instead of comparing them:
+
+```bash
+STEPUP_OVERWRITE_EXPECTED=1 pytest tests/test_examples.py -k spam
+```
+
+Only the expected files that already exist are written,
+so a new example needs an empty `expected_*` file for every output that it compares.
+Review the changes in the expected files with `git diff` before committing them.
+The argument `overwrite_expected` of `run_example()` overrides the variable when it is given.
+A test that compares other outputs to files in the source tree
+can follow the same variable with
+[`overwrite_expected_requested()`][stepup.core.pytest.overwrite_expected_requested].
 
 ## Environment Variables
 
@@ -127,6 +175,37 @@ def test_stepup_config(tmp_path):
     assert cp.returncode == 0, cp.stdout + cp.stderr
     assert '#   STEPUP_SPAM_MODE = "fast"\n' in cp.stdout
 ```
+
+## API Functions
+
+The API functions of an extension usually end with a call of `run()` from `stepup.core.api`,
+which needs a running director.
+[`record_run()`][stepup.core.pytest.record_run]
+replaces `run()` in the API module for the duration of a test,
+and returns the list to which every call is appended as a
+[`RunCall`][stepup.core.pytest.RunCall],
+with the command and the keyword arguments:
+
+```python
+import pytest
+
+from stepup.core.pytest import RunCall, record_run
+from stepup.spam.api import spam
+
+
+@pytest.fixture
+def run_calls(monkeypatch) -> list[RunCall]:
+    return record_run(monkeypatch, "stepup.spam.api")
+
+
+def test_spam(run_calls: list[RunCall]):
+    result = spam("eggs.txt")
+    assert run_calls == [RunCall("sp-spam eggs.txt", {"inp": ["eggs.txt"]})]
+    assert result is run_calls[0]
+```
+
+The replacement of `run()` returns the `RunCall` it records, in place of a `StepInfo`,
+so a test can check that the API function returns the result of `run()`.
 
 ## The Shell Boilerplate of the Examples
 

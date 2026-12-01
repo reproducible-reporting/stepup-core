@@ -179,6 +179,14 @@ and cannot be configured through config files or command-line options.
     When a stream exceeds the limit, it is truncated on a UTF-8 character
     boundary and a `[output truncated at N bytes]` line is appended.
 
+`STEPUP_OVERWRITE_EXPECTED`
+
+:   A boolean for the test suites of StepUp and its extension packages.
+    When it is true, e.g. `1`, the tests of integration examples update the expected outputs
+    instead of comparing the outputs to them,
+    see [Testing an Extension](../extending/testing.md#integration-examples).
+    The default is `0`.
+
 `STEPUP_PATH_FILTER`
 
 :   A list of filters

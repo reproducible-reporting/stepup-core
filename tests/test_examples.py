@@ -16,18 +16,9 @@ import pytest
 from stepup.core.cli.director_log import is_process_running, query_director_log
 from stepup.core.constants import DIRECTOR_LOG
 from stepup.core.path import Path
-from stepup.core.pytest import EXAMPLE_TIMEOUT, run_example, run_plan
+from stepup.core.pytest import EXAMPLE_TIMEOUT, EXAMPLE_TIMEOUT_MARK, run_example, run_plan
 
-pytestmark = pytest.mark.timeout(2 * EXAMPLE_TIMEOUT)
-"""Budget for a whole example, which `run_example` already bounds with `EXAMPLE_TIMEOUT`,
-plus twice `EXAMPLE_STOP_GRACE` to stop what the example left running.
-
-Setup, call and teardown share this budget,
-and it must stay above the deadline of the example itself,
-so that a stalled example is reported with its own output instead of a bare timeout.
-"""
-
-OVERWRITE_EXPECTED = "STEPUP_OVERWRITE_EXPECTED" in os.environ
+pytestmark = EXAMPLE_TIMEOUT_MARK
 
 EXAMPLES = [
     "absolute",
@@ -405,7 +396,7 @@ def _example_param(name: str):
 
 @pytest.mark.parametrize("name", [_example_param(name) for name in EXAMPLES])
 async def test_example(name: str, path_tmp: Path):
-    await run_example(Path("tests/examples") / name, path_tmp, OVERWRITE_EXPECTED)
+    await run_example(Path("tests/examples") / name, path_tmp)
 
 
 def test_examples_list_has_all_dirs():
@@ -637,3 +628,38 @@ async def test_run_example_stops_everything_when_cancelled(path_tmp: Path):
         await task
     assert (workdir / "step.pid").is_file(), "The step never started."
     await assert_nothing_left(workdir)
+
+
+HARNESS_MAIN_WRITES = """\
+#!/usr/bin/env -S bash -x
+echo new > current_out.txt
+"""
+"""A `main.sh` that only writes an output, without running StepUp."""
+
+
+@pytest.mark.parametrize(
+    ("env_value", "overwrite_expected", "overwritten"),
+    [("1", None, True), ("0", None, False), (None, None, False), ("1", False, False)],
+)
+async def test_run_example_overwrite_expected(
+    monkeypatch: pytest.MonkeyPatch,
+    path_tmp: Path,
+    env_value: str | None,
+    overwrite_expected: bool | None,
+    overwritten: bool,
+):
+    """`STEPUP_OVERWRITE_EXPECTED` applies unless `overwrite_expected` is given."""
+    if env_value is None:
+        monkeypatch.delenv("STEPUP_OVERWRITE_EXPECTED", raising=False)
+    else:
+        monkeypatch.setenv("STEPUP_OVERWRITE_EXPECTED", env_value)
+    srcdir = write_harness_example(path_tmp, HARNESS_MAIN_WRITES)
+    path_exp = srcdir / "expected_out.txt"
+    path_exp.write_text("old\n", encoding="utf-8")
+    if overwritten:
+        await run_example(srcdir, path_tmp / "run", overwrite_expected)
+        assert path_exp.read_text(encoding="utf-8") == "new\n"
+    else:
+        with pytest.raises(AssertionError, match=r"expected_out\.txt"):
+            await run_example(srcdir, path_tmp / "run", overwrite_expected)
+        assert path_exp.read_text(encoding="utf-8") == "old\n"

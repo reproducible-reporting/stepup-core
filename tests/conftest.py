@@ -148,11 +148,6 @@ async def client(tmpdir, dir_sockets) -> AsyncGenerator[SocketAsyncRPCClient, No
 
 
 @pytest.fixture
-def path_tmp(tmpdir: str) -> Path:
-    return Path(tmpdir)
-
-
-@pytest.fixture
 def clean_env(monkeypatch, path_tmp):
     """Hide the developer's own configuration, so it cannot reach the output under test.
 
