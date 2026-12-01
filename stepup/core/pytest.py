@@ -7,6 +7,7 @@ import asyncio
 import difflib
 import fnmatch
 import functools
+import importlib.resources
 import importlib.util
 import os
 import re
@@ -23,7 +24,6 @@ import pytest
 
 from .cli.director_log import scan_director_log
 from .constants import DIRECTOR_LOG, STEPUP_DIR
-from .enums import ReturnCode
 from .path import Path
 from .platform.oscompat import (
     af_unix_available,
@@ -45,6 +45,7 @@ if sys.platform == "win32":
 
 __all__ = (
     "CAPABILITY_MARKERS",
+    "EXAMPLE_RC",
     "EXAMPLE_TIMEOUT",
     "GRAPH_OUTPUT",
     "HEAVY_MARKER",
@@ -94,11 +95,57 @@ A test suite that has heavy tests adds `-m 'not heavy'` to the `addopts` of pyte
 """
 
 
+EXAMPLE_RC = Path(importlib.resources.files("stepup.core") / "example.rc")
+"""The shell boilerplate that every `main.sh` of an integration example sources.
+
+`run_example()` puts a copy of it at `../example.rc` relative to `main.sh`.
+It defines the shell constants `RETURN_CODE_*`, one for each flag of `ReturnCode`,
+and installs a trap on `EXIT` that stops what `main.sh` leaves running in the background.
+An example that needs a teardown of its own redefines the shell function `cleanup`,
+which the trap calls last.
+"""
+
+EXAMPLE_RC_COPY = "tests/examples/example.rc"
+"""The copy of `EXAMPLE_RC` that the plugin writes, relative to the rootdir of pytest."""
+
+
+def install_example_rc(rootdir: Path):
+    """Write a copy of `EXAMPLE_RC` into a source tree that has integration examples.
+
+    The copy lets a developer run `bash main.sh` by hand in an example directory.
+    Nothing is written when `rootdir` has no `tests/examples/` directory,
+    or when the copy is already up to date.
+
+    Parameters
+    ----------
+    rootdir
+        The root directory of the source tree.
+    """
+    path_copy = rootdir / EXAMPLE_RC_COPY
+    if not path_copy.parent.is_dir():
+        return
+    text = (
+        "# Written by the pytest plugin `stepup.core.pytest`, from the file `EXAMPLE_RC`.\n"
+        "# Do not edit or commit this copy, because the next run of pytest overwrites it.\n"
+        + EXAMPLE_RC.read_text(encoding="utf-8")
+    )
+    if path_copy.is_file() and path_copy.read_text(encoding="utf-8") == text:
+        return
+    # A temporary file and `os.replace` keep a concurrent reader from seeing half a file.
+    path_tmp = path_copy.parent / f".{path_copy.name}.{os.getpid()}.tmp"
+    with open(path_tmp, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+    os.replace(path_tmp, path_copy)
+
+
 def pytest_configure(config: pytest.Config):
-    """Register the markers of this plugin and make pytest write its report in UTF-8.
+    """Configure pytest for the tests of a StepUp package.
 
     This hook only runs when `conftest.py` loads this module as a plugin,
     see `ConventionTests`.
+    It registers the markers of this plugin, makes pytest write its report in UTF-8,
+    and calls `install_example_rc()` for the rootdir of pytest.
+    The latter happens only in the controller process of `pytest-xdist`, not in its workers.
 
     The report is written in UTF-8 when it does not go to a terminal.
     `run_example` prints the output of StepUp, with characters such as `│`,
@@ -111,6 +158,8 @@ def pytest_configure(config: pytest.Config):
         config.addinivalue_line("markers", f"{name}: the test {reason} and is skipped without it")
     config.addinivalue_line("markers", f"heavy: {HEAVY_MARKER}")
     write_utf8_unless_terminal()
+    if not hasattr(config, "workerinput"):
+        install_example_rc(Path(config.rootpath))
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]):
@@ -420,6 +469,7 @@ async def run_example(
     where `sb`, the shortcut for `stepup build`, may be used instead of `stepup`.
     The ` & #` in such a line is removed before the example runs,
     so that the reporter output is captured for comparison with the expected output.
+    `main.sh` sources the shell boilerplate of `EXAMPLE_RC` with `source ../example.rc`.
 
     The example runs with `STEPUP_BUILD_DURATION=0`, whatever the environment of the caller,
     because measured durations make the order of the steps depend on the machine.
@@ -456,8 +506,7 @@ async def run_example(
     """
     workdir = tmpdir / "example"
     shutil.copytree(srcdir, workdir)
-    # Make the shared boilerplate available at `../example.rc` relative to `main.sh`.
-    shutil.copy(srcdir.parent / "example.rc", workdir.parent / "example.rc")
+    shutil.copy(EXAMPLE_RC, workdir.parent / "example.rc")
 
     # Rewrite the script to activate the commented-out redirection of the stepup output.
     # This is done in Python, because the `sed` of macOS does not support GNU extensions.
@@ -865,12 +914,6 @@ class ConventionTests:
     package: str | None = None
     """The dotted name of the package whose modules, including those of subpackages, are tested."""
 
-    example_rc: str | None = "examples/example.rc"
-    """The shell boilerplate of the integration examples, relative to the test module.
-
-    Set this to `None` when the test suite has no integration examples.
-    """
-
     native_path_modules: tuple[str, ...] | None = ()
     """The modules that may handle paths in the spelling of the operating system.
 
@@ -986,23 +1029,3 @@ class ConventionTests:
             "import Path from stepup.core.path, write '/' as the separator "
             "and use the methods of Path instead of os.path"
         )
-
-    @pytest.mark.skipif(
-        not Path("tests/examples").is_dir(),
-        reason="The test suite has no integration examples.",
-    )
-    def test_example_return_code_constants(self, request):
-        """The `RETURN_CODE_*` constants in `example.rc` match the `ReturnCode` enum.
-
-        The integration examples assert exit codes through these shell constants,
-        so a renumbered or renamed flag must not silently leave them behind:
-        the examples would keep passing while testing the wrong bit.
-        """
-        if self.example_rc is None:
-            pytest.skip("The test suite has no integration examples.")
-        text = (Path(request.path).parent / self.example_rc).read_text(encoding="utf-8")
-        constants = {
-            match.group(1): int(match.group(2))
-            for match in re.finditer(r"^RETURN_CODE_(\w+)=(\d+)$", text, re.MULTILINE)
-        }
-        assert constants == {flag.name: flag.value for flag in ReturnCode}

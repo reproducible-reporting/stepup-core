@@ -1,15 +1,21 @@
 # SPDX-FileCopyrightText: 2026 Toon Verstraelen <Toon.Verstraelen@UGent.be>
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""Unit tests for the helpers in `stepup.core.pytest` that normalize the output of examples."""
+"""Unit tests for the helpers in `stepup.core.pytest`."""
+
+import re
 
 import pytest
 
+from stepup.core.enums import ReturnCode
 from stepup.core.path import Path
 from stepup.core.pytest import (
+    EXAMPLE_RC,
+    EXAMPLE_RC_COPY,
     STDERR_BEGIN,
     STDERR_END,
     OutputRule,
     finalize_output,
+    install_example_rc,
     mask_file_modes,
     normalize_reporter_output,
     remove_digests,
@@ -211,3 +217,38 @@ def test_select_output_rule():
 def test_output_rule_validates():
     with pytest.raises(TypeError):
         OutputRule("_stdout*.txt", normalize="not callable")
+
+
+def test_example_rc_return_code_constants():
+    """The `RETURN_CODE_*` constants in `EXAMPLE_RC` match the `ReturnCode` enum.
+
+    The integration examples assert exit codes through these shell constants,
+    so a renumbered or renamed flag must not silently leave them behind:
+    the examples would keep passing while testing the wrong bit.
+    """
+    text = EXAMPLE_RC.read_text(encoding="utf-8")
+    constants = {
+        match.group(1): int(match.group(2))
+        for match in re.finditer(r"^RETURN_CODE_(\w+)=(\d+)$", text, re.MULTILINE)
+    }
+    assert constants == {flag.name: flag.value for flag in ReturnCode}
+
+
+def test_install_example_rc(path_tmp: Path):
+    (path_tmp / "tests/examples").makedirs_p()
+    install_example_rc(path_tmp)
+    path_copy = path_tmp / EXAMPLE_RC_COPY
+    text = path_copy.read_text(encoding="utf-8")
+    assert text.endswith(EXAMPLE_RC.read_text(encoding="utf-8"))
+    assert text.startswith("# Written by the pytest plugin")
+    assert b"\r" not in path_copy.read_bytes()
+    assert sorted(path.name for path in path_copy.parent.iterdir()) == ["example.rc"]
+
+    path_copy.write_text("stale\n", encoding="utf-8")
+    install_example_rc(path_tmp)
+    assert path_copy.read_text(encoding="utf-8") == text
+
+
+def test_install_example_rc_without_examples(path_tmp: Path):
+    install_example_rc(path_tmp)
+    assert list(path_tmp.iterdir()) == []

@@ -25,6 +25,12 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   such as `requires_symlinks`, and skips a marked test when the capability is missing.
   They are listed in `CAPABILITY_MARKERS`.
   The plugin also registers the marker `heavy`, without deselecting the tests that carry it.
+- StepUp Core ships the shell boilerplate of the integration examples, `example.rc`,
+  whose location is `EXAMPLE_RC` in `stepup.core.pytest`.
+  `run_example()` copies this file instead of the `example.rc` of the test suite,
+  so an extension no longer needs a copy of its own.
+  The pytest plugin writes a copy to `tests/examples/example.rc` when that directory exists,
+  for running `main.sh` by hand, which should be listed in `.gitignore`.
 - `symlinks_available()`, `fifo_available()` and `usr_bin_env_available()`
   in `stepup.core.platform.oscompat`.
 
@@ -32,6 +38,11 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 - The error of `make_path_out()` for an output path with an unsupported extension
   lists all allowed extensions, marking `ext` as the default, instead of only `ext`.
+
+### Removed
+
+- `ConventionTests.example_rc` and `ConventionTests.test_example_return_code_constants`,
+  because the `example.rc` of StepUp Core is tested in its own test suite.
 
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
 

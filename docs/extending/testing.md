@@ -60,7 +60,6 @@ holds test utilities that extension packages can reuse:
         package = "stepup.spam"
     ```
 
-    Set `example_rc = None` in the subclass when the test suite has no integration examples.
     Add the following line to `conftest.py`,
     so that the failing assertions explain themselves,
     and so that pytest reports the output of failed examples legibly on Windows:
@@ -68,6 +67,27 @@ holds test utilities that extension packages can reuse:
     ```python
     pytest_plugins = ("stepup.core.pytest",)
     ```
+
+## The Shell Boilerplate of the Examples
+
+Every `main.sh` of an integration example starts with `source ../example.rc`,
+which loads the shell boilerplate that StepUp Core ships as
+[`EXAMPLE_RC`][stepup.core.pytest.EXAMPLE_RC].
+It stops what `main.sh` leaves running in the background when it exits,
+and it defines the bits of the [return code](../reference/returncode.md) of `stepup build`
+as shell constants, e.g. `RETURN_CODE_FAILED`.
+`run_example()` copies it next to the directory in which it runs the example,
+so an extension does not keep a copy of its own.
+
+When the rootdir of pytest has a directory `tests/examples/`,
+the plugin also writes a copy to `tests/examples/example.rc` at the start of every run,
+so that `bash main.sh` works when it is run by hand in the directory of an example.
+The copy is overwritten when StepUp Core is upgraded,
+so list it in the `.gitignore` of the repository:
+
+```text
+tests/examples/example.rc
+```
 
 ## Capability and Resource Markers
 

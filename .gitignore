@@ -22,6 +22,8 @@ _version.py
 
 # StepUp Core specifics
 docs/.stepup
+# Written by the pytest plugin stepup.core.pytest
+tests/examples/example.rc
 
 # Temporary files
 *.swp

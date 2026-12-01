@@ -7,7 +7,6 @@ import contextlib
 import functools
 import os
 import re
-import shutil
 import signal
 import sys
 from collections.abc import Callable
@@ -519,7 +518,6 @@ def write_harness_example(path_tmp: Path, main: str) -> Path:
     """
     srcdir = path_tmp / "src" / "example"
     srcdir.makedirs_p()
-    shutil.copy("tests/examples/example.rc", srcdir.parent / "example.rc")
     for name, text in ("main.sh", main), ("plan.py", HARNESS_PLAN), ("step.py", HARNESS_STEP):
         path = srcdir / name
         path.write_text(text, encoding="utf-8")

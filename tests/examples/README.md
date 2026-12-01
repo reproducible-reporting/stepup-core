@@ -71,9 +71,14 @@ When writing new examples, the following conventions ensure that they are proper
 - After the shebang, each `main.sh` sources the shared boilerplate with
   `source ../example.rc`.
 
+  `example.rc` is part of the package, at `stepup/core/example.rc`,
+  whose location is `EXAMPLE_RC` in `stepup.core.pytest`.
+  Edit it there, because `tests/examples/example.rc` is a generated copy, ignored by git.
   The test runner copies `example.rc` next to the per-example working directory,
-  so `../example.rc` resolves both under the test harness and when running
-  `bash main.sh` directly inside an example directory.
+  so that `../example.rc` resolves under the test harness.
+  The pytest plugin writes `tests/examples/example.rc` at the start of every run,
+  so that `../example.rc` also resolves when running `bash main.sh`
+  directly inside an example directory, after at least one run of `pytest`.
 
   `example.rc` installs a trap on `EXIT` that stops the background processes of `main.sh`,
   e.g. `sb ... &` after a failed command, and then calls the shell function `cleanup`.
@@ -180,7 +185,7 @@ When writing new examples, the following conventions ensure that they are proper
   (`RETURN_CODE_INTERNAL`, `RETURN_CODE_INTERRUPTED`, `RETURN_CODE_FAILED`,
   `RETURN_CODE_WARNING`, `RETURN_CODE_PENDING`, `RETURN_CODE_DRAINED`),
   which say what the example expects instead of leaving the reader to decode a literal.
-  `tests/test_conventions.py` keeps them in sync with the `ReturnCode` enum.
+  `tests/test_pytest.py` keeps them in sync with the `ReturnCode` enum.
 
     - For tests where all steps must succeed, assert the exit code:
 
