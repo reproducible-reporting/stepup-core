@@ -516,11 +516,6 @@ def make_path_out(
 def check_dest_not_input(paths_in: Iterable[StrPath], dest: StrPath, name: str = "dest"):
     """Raise a `PathError` when an output file is also one of the inputs.
 
-    Use this for a step with more than one input file,
-    after [`make_path_out()`][stepup.core.path.make_path_out]
-    has derived the output from one of them.
-    Without this check, such a step would overwrite one of its inputs.
-
     Parameters
     ----------
     paths_in

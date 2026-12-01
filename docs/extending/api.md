@@ -760,10 +760,12 @@ A file destination may write its extension in any case,
 and an output path that equals the input path, ignoring case, is refused.
 `make_path_out()` is the mechanism behind the `dst` argument of [`copy()`][stepup.core.api.copy],
 and it is handy whenever an API function turns one input file into a derived output.
-When a step has more input files than the one passed to `make_path_out()`,
-also pass the output and the other inputs to
+When the function has more input arguments than the one passed to `make_path_out()`,
+also pass the output and these inputs to
 [`check_dest_not_input()`][stepup.core.path.check_dest_not_input],
 which refuses an output that would overwrite one of them, in the same way.
+The files in `inp` need no such check,
+because Core refuses a step with a file that is both an input and an output.
 
 An API function of an extension that uses `make_path_out()`
 takes the destination as an argument `dest`,
