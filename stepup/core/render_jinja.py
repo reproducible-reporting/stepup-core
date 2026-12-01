@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2024 Toon Verstraelen <Toon.Verstraelen@UGent.be>
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""Rendering of template files with Jinja2.
+"""Render a template with Jinja2.
 
 Variables for the template are loaded from files with [`loadns()`][stepup.core.api.loadns],
 and may be complemented with a JSON string on the command line.

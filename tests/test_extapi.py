@@ -597,7 +597,7 @@ def test_stream_for_record_wrong_type():
 def test_check_in_step_outside(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("STEPUP_JOB_I", raising=False)
     monkeypatch.delenv("STEPUP_DIRECTOR_SOCKET", raising=False)
-    with pytest.raises(StepUpError, match=r"^--info can only be used in a step of StepUp\.$"):
+    with pytest.raises(StepUpError, match=r"^`--info` can only be used in a step of StepUp\.$"):
         check_in_step("--info")
 
 

@@ -162,6 +162,9 @@ The docstring of `main()` is ``Run the `my-prog` console script.``,
 with a `Returns` section when needed.
 What the program does belongs in the `description` of the argument parser,
 which `--help` shows.
+The summary line of the module docstring repeats the first sentence of that `description`,
+shortened when it does not fit on one line, e.g. "Convert a text file to an output file.",
+so it is in the imperative mood, like the summary line of a function.
 The summary line of the docstring of `parse_args()` is
 ``Parse and check the command-line arguments of `my-prog`.``
 

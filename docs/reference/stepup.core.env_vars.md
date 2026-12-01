@@ -12,5 +12,4 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 ::: stepup.core.env_vars
       options:
-        docstring_style: numpy
         show_root_heading: false

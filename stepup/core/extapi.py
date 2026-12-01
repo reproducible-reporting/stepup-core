@@ -125,10 +125,10 @@ def check_in_step(option: str) -> None:
     ------
     StepUpError
         When the current process is not a step,
-        with a message of the form `--info can only be used in a step of StepUp.`
+        with a message that starts with the option in backticks.
     """
     if get_job_i() < 0:
-        raise StepUpError(f"{option} can only be used in a step of StepUp.")
+        raise StepUpError(f"`{option}` can only be used in a step of StepUp.")
 
 
 def check_input_file(path: StrPath, name: str) -> None:
