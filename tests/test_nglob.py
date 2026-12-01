@@ -3,10 +3,12 @@
 """Unit tests for stepup.core.nglob2"""
 
 import contextlib
+import random
 import re
 import sqlite3
 from collections.abc import Collection
 
+import attrs
 import pytest
 
 from stepup.core.exceptions import StepUpError
@@ -337,147 +339,386 @@ def test_nglob_to_glob_subs(pattern, subs, normal):
     assert convert_nglob_to_glob(pattern, subs) == normal
 
 
-@pytest.mark.parametrize(
-    ("pattern", "regex"),
-    [
-        ("generic/${*ch}/*.md", r"generic/(?P<ch>[^/]+)/[^/]*\.md"),
-        ("generic/${*ch}/?.md", r"generic/(?P<ch>[^/]+)/[^/]\.md"),
-        ("generic/${*ch}/[abc].md", r"generic/(?P<ch>[^/]+)/[abc]\.md"),
-        ("generic/${*ch}/[!abc].md", r"generic/(?P<ch>[^/]+)/[^abc]\.md"),
-        (
-            "generic/${*ch}${*foo}/*.md",
-            r"generic/(?P<ch>[^/]*)(?P<foo>[^/]*)/[^/]*\.md",
-        ),
-        (
-            "generic/${*ch}-${*foo}/*.md",
-            r"generic/(?P<ch>[^/]*)\-(?P<foo>[^/]*)/[^/]*\.md",
-        ),
-        (
-            "generic/${*ch}/${*foo}/*.md",
-            r"generic/(?P<ch>[^/]+)/(?P<foo>[^/]+)/[^/]*\.md",
-        ),
-        (
-            "generic/${*ch}**${*foo}/*.md",
-            r"generic/(?P<ch>[^/]*)[^/]*(?P<foo>[^/]*)/[^/]*\.md",
-        ),
-        (
-            "generic/${*ch}**/${*foo}/*.md",
-            r"generic/(?P<ch>[^/]*)[^/]*/(?P<foo>[^/]+)/[^/]*\.md",
-        ),
-        (
-            "${*generic}/ch${*foo}/*.md",
-            r"(?P<generic>[^/]*)/ch(?P<foo>[^/]*)/[^/]*\.md",
-        ),
-        ("generic/ch${*foo}/${*md}", r"generic/ch(?P<foo>[^/]*)/(?P<md>[^/]+)/?"),
-        ("generic/${*md}${*ch}/${*md}", r"generic/(?P<md>[^/]*)(?P<ch>[^/]*)/(?P=md)"),
-        ("data**", r"data[^/]*/?"),
-        ("data/**/", r"data/(?:.*/|)"),
-        ("data/**/*.txt", r"data/(?:.*/|)[^/]*\.txt"),
-    ],
-)
-def test_nglob_to_regex(pattern, regex):
-    assert convert_nglob_to_regex(pattern) == regex
+@attrs.define(frozen=True)
+class ConversionCase:
+    """A named glob pattern with its expected conversions and examples of paths."""
+
+    pattern: str = attrs.field()
+    """The named glob pattern."""
+
+    regex: str = attrs.field()
+    """The expected result of `convert_nglob_to_regex(pattern, subs)`."""
+
+    sqlite_glob: str = attrs.field()
+    """The expected result of `convert_nglob_to_sqlite_glob(pattern)`."""
+
+    matches: tuple[str, ...] = attrs.field(converter=tuple, validator=attrs.validators.min_len(1))
+    """Paths matched by the pattern, which both conversions must match."""
+
+    rejects: tuple[str, ...] = attrs.field(converter=tuple, default=())
+    """Paths not matched by the pattern, which the regex must reject."""
+
+    subs: dict[str, str] = attrs.field(factory=dict, kw_only=True)
+    """The substitutions of the named wildcards."""
 
 
-@pytest.mark.parametrize(
-    ("pattern", "subs", "regex"),
-    [
-        (
-            "prefix_${*year}",
-            {"year": "[0-9][0-9][0-9][0-9]"},
-            r"prefix_(?P<year>[0-9][0-9][0-9][0-9])",
-        ),
-        (
-            "latex-${*name}/${*name}.tex",
-            {"name": "?*"},
-            r"latex\-(?P<name>[^/][^/]*)/(?P=name)\.tex",
-        ),
-    ],
-)
-def test_nglob_to_regex_subs(pattern, subs, regex):
-    assert convert_nglob_to_regex(pattern, subs) == regex
-
-
-@pytest.mark.parametrize(
-    ("pattern", "sqlite_glob"),
-    [
-        ("data.txt", "data.txt"),
-        ("**/*.py", "*.py"),
-        ("src/**/x.py", "src/*x.py"),
-        ("src/**", "src/*"),
-        ("src/**/", "src/*"),
-        ("**", "*"),
-        ("data/${*name}.txt", "data/*.txt"),
-        ("${*a}${*b}-${*a}/*", "*-*/*"),
-        ("data/*${*name}**/*.txt", "data/*/*.txt"),
-        ("ch[abc]/[!abc].md", "ch?/?.md"),
-        ("ch??.md", "ch??.md"),
-        ("odd[name/x*.txt", "odd[[]name/x*.txt"),
-        ("odd]name/x.txt", "odd]name/x.txt"),
-    ],
-)
-def test_nglob_to_sqlite_glob(pattern, sqlite_glob):
-    assert convert_nglob_to_sqlite_glob(pattern) == sqlite_glob
-
-
-SUPERSET_PATTERNS = [
-    ("*", {}),
-    ("*.txt", {}),
-    ("sub/*", {}),
-    ("sub/*/", {}),
-    ("sub/?/*.txt", {}),
-    ("**", {}),
-    ("**/*.txt", {}),
-    ("**/a.txt", {}),
-    ("sub/**", {}),
-    ("sub/**/", {}),
-    ("sub/**/*.txt", {}),
-    ("sub/**/deep/a.txt", {}),
-    ("sub/${*x}", {}),
-    ("sub/${*x}/", {}),
-    ("${*x}/${*x}.txt", {}),
-    ("sub/${*x}.txt", {"x": "**/*"}),
-    ("sub/${*x}a.txt", {"x": "**/"}),
-    ("sub/${*x}/a.txt", {"x": "[!a]*"}),
-    ("sub/[abd]/a.txt", {}),
-    ("sub/[!c]/*.txt", {}),
-    ("odd[name/*", {}),
+# Every case lists the expected result of both conversions,
+# so that a feature added to one conversion cannot go unnoticed in the other.
+# The SQLite pattern is a prefilter, which may match more than the regex,
+# so the rejected paths are only tested against the regex.
+CONVERSION_CASES = [
+    # Literal text
+    ConversionCase("data.txt", r"data\.txt", "data.txt", ["data.txt"], ["data.txt/", "dataxtxt"]),
+    ConversionCase(
+        "odd[name/x*.txt",
+        r"odd\[name/x[^/]*\.txt",
+        "odd[[]name/x*.txt",
+        ["odd[name/x.txt", "odd[name/xy.txt"],
+        ["oddname/x.txt"],
+    ),
+    ConversionCase(
+        "odd[name/*",
+        r"odd\[name/[^/]+/?",
+        "odd[[]name/*",
+        ["odd[name/x", "odd[name/x/"],
+        ["odd[name/", "odd[name/x/y"],
+    ),
+    ConversionCase("odd]name/x.txt", r"odd\]name/x\.txt", "odd]name/x.txt", ["odd]name/x.txt"]),
+    # Anonymous single-component wildcards
+    ConversionCase("*", r"[^/]*/?", "*", ["x", "x/"], ["x/y"]),
+    ConversionCase("*.txt", r"[^/]*\.txt", "*.txt", ["a.txt", ".txt"], ["sub/a.txt"]),
+    ConversionCase("sub/*", r"sub/[^/]+/?", "sub/*", ["sub/x", "sub/x/"], ["sub/", "sub/x/y"]),
+    ConversionCase("sub/*/", r"sub/[^/]+/", "sub/*/", ["sub/x/"], ["sub/x", "sub//"]),
+    ConversionCase("data**", r"data[^/]*/?", "data*", ["data", "dataxy", "dataxy/"], ["data/x"]),
+    ConversionCase("ch??.md", r"ch[^/][^/]\.md", "ch??.md", ["chab.md"], ["cha.md", "cha/.md"]),
+    ConversionCase(
+        "sub/?/*.txt",
+        r"sub/[^/]/[^/]*\.txt",
+        "sub/?/*.txt",
+        ["sub/a/x.txt"],
+        ["sub/ab/x.txt", "sub/a/b/x.txt"],
+    ),
+    # Bracket wildcards
+    ConversionCase(
+        "ch[abc]/[!abc].md",
+        r"ch[abc]/[^abc]\.md",
+        "ch?/?.md",
+        ["cha/z.md"],
+        ["chz/z.md", "cha/a.md"],
+    ),
+    ConversionCase(
+        "sub/[abd]/a.txt", r"sub/[abd]/a\.txt", "sub/?/a.txt", ["sub/d/a.txt"], ["sub/c/a.txt"]
+    ),
+    ConversionCase(
+        "sub/[!c]/*.txt",
+        r"sub/[^c]/[^/]*\.txt",
+        "sub/?/*.txt",
+        ["sub/a/x.txt"],
+        ["sub/c/x.txt"],
+    ),
+    # Recursive wildcards
+    ConversionCase("**", r".*", "*", ["x", "x/y", "x/y/"]),
+    ConversionCase(
+        "**/*.py",
+        r"(?:.*/|)[^/]*\.py",
+        "*.py",
+        ["x.py", "a/b/x.py"],
+        ["x.pyc"],
+    ),
+    ConversionCase("**/*.txt", r"(?:.*/|)[^/]*\.txt", "*.txt", ["a.txt", "x/y/a.txt"], ["a.txt/"]),
+    ConversionCase(
+        "**/a.txt", r"(?:.*/|)a\.txt", "*a.txt", ["a.txt", "x/y/a.txt"], ["ba.txt", "x/ba.txt"]
+    ),
+    ConversionCase("src/**", r"src/.*", "src/*", ["src/", "src/x", "src/x/y/"], ["src"]),
+    ConversionCase("sub/**", r"sub/.*", "sub/*", ["sub/x", "sub/x/y"], ["subx"]),
+    ConversionCase("src/**/", r"src/(?:.*/|)", "src/*", ["src/", "src/x/y/"], ["src/x"]),
+    ConversionCase("sub/**/", r"sub/(?:.*/|)", "sub/*", ["sub/", "sub/x/"], ["sub/x"]),
+    ConversionCase("data/**/", r"data/(?:.*/|)", "data/*", ["data/", "data/x/y/"], ["data/x"]),
+    ConversionCase(
+        "src/**/x.py",
+        r"src/(?:.*/|)x\.py",
+        "src/*x.py",
+        ["src/x.py", "src/a/b/x.py"],
+        ["src/ax.py"],
+    ),
+    ConversionCase(
+        "sub/**/*.txt",
+        r"sub/(?:.*/|)[^/]*\.txt",
+        "sub/*.txt",
+        ["sub/a.txt", "sub/x/y/a.txt"],
+        ["sub.txt"],
+    ),
+    ConversionCase(
+        "data/**/*.txt",
+        r"data/(?:.*/|)[^/]*\.txt",
+        "data/*.txt",
+        ["data/a.txt", "data/x/a.txt"],
+        ["data/a.csv"],
+    ),
+    ConversionCase(
+        "sub/**/deep/a.txt",
+        r"sub/(?:.*/|)deep/a\.txt",
+        "sub/*deep/a.txt",
+        ["sub/deep/a.txt", "sub/x/y/deep/a.txt"],
+        ["sub/xdeep/a.txt"],
+    ),
+    # Named wildcards
+    ConversionCase(
+        "data/${*name}.txt",
+        r"data/(?P<name>[^/]*)\.txt",
+        "data/*.txt",
+        ["data/x.txt"],
+        ["data/x/y.txt"],
+    ),
+    ConversionCase(
+        "sub/${*x}", r"sub/(?P<x>[^/]+)/?", "sub/*", ["sub/a", "sub/a/"], ["sub/", "sub/a/b"]
+    ),
+    ConversionCase("sub/${*x}/", r"sub/(?P<x>[^/]+)/", "sub/*/", ["sub/a/"], ["sub/a"]),
+    ConversionCase(
+        "generic/${*ch}/*.md",
+        r"generic/(?P<ch>[^/]+)/[^/]*\.md",
+        "generic/*/*.md",
+        ["generic/ch1/a.md"],
+        ["generic//a.md", "generic/a.md"],
+    ),
+    ConversionCase(
+        "generic/${*ch}/?.md",
+        r"generic/(?P<ch>[^/]+)/[^/]\.md",
+        "generic/*/?.md",
+        ["generic/ch1/a.md"],
+        ["generic/ch1/ab.md"],
+    ),
+    ConversionCase(
+        "generic/${*ch}/[abc].md",
+        r"generic/(?P<ch>[^/]+)/[abc]\.md",
+        "generic/*/?.md",
+        ["generic/ch1/c.md"],
+        ["generic/ch1/d.md"],
+    ),
+    ConversionCase(
+        "generic/${*ch}/[!abc].md",
+        r"generic/(?P<ch>[^/]+)/[^abc]\.md",
+        "generic/*/?.md",
+        ["generic/ch1/d.md"],
+        ["generic/ch1/c.md"],
+    ),
+    ConversionCase(
+        "generic/${*ch}${*foo}/*.md",
+        r"generic/(?P<ch>[^/]*)(?P<foo>[^/]*)/[^/]*\.md",
+        "generic/*/*.md",
+        ["generic/ab/x.md"],
+        ["generic/a/b/x.md"],
+    ),
+    ConversionCase(
+        "generic/${*ch}-${*foo}/*.md",
+        r"generic/(?P<ch>[^/]*)\-(?P<foo>[^/]*)/[^/]*\.md",
+        "generic/*-*/*.md",
+        ["generic/a-b/x.md", "generic/-/x.md"],
+        ["generic/ab/x.md"],
+    ),
+    ConversionCase(
+        "generic/${*ch}/${*foo}/*.md",
+        r"generic/(?P<ch>[^/]+)/(?P<foo>[^/]+)/[^/]*\.md",
+        "generic/*/*/*.md",
+        ["generic/a/b/x.md"],
+        ["generic/a/x.md"],
+    ),
+    ConversionCase(
+        "generic/${*ch}**${*foo}/*.md",
+        r"generic/(?P<ch>[^/]*)[^/]*(?P<foo>[^/]*)/[^/]*\.md",
+        "generic/*/*.md",
+        ["generic/abc/x.md"],
+        ["generic/a/b/x.md"],
+    ),
+    ConversionCase(
+        "generic/${*ch}**/${*foo}/*.md",
+        r"generic/(?P<ch>[^/]*)[^/]*/(?P<foo>[^/]+)/[^/]*\.md",
+        "generic/*/*/*.md",
+        ["generic/a/b/x.md"],
+        ["generic/a/b/c/x.md"],
+    ),
+    ConversionCase(
+        "${*generic}/ch${*foo}/*.md",
+        r"(?P<generic>[^/]*)/ch(?P<foo>[^/]*)/[^/]*\.md",
+        "*/ch*/*.md",
+        ["g/ch1/x.md"],
+        ["g/xch1/x.md"],
+    ),
+    ConversionCase(
+        "generic/ch${*foo}/${*md}",
+        r"generic/ch(?P<foo>[^/]*)/(?P<md>[^/]+)/?",
+        "generic/ch*/*",
+        ["generic/ch1/x.md", "generic/ch1/x/"],
+        ["generic/ch1/"],
+    ),
+    ConversionCase(
+        "data/*${*name}**/*.txt",
+        r"data/[^/]*(?P<name>[^/]*)[^/]*/[^/]*\.txt",
+        "data/*/*.txt",
+        ["data/x/a.txt", "data//a.txt"],
+        ["data/x/y/a.txt"],
+    ),
+    # Named wildcards with back-references
+    ConversionCase(
+        "generic/${*md}${*ch}/${*md}",
+        r"generic/(?P<md>[^/]*)(?P<ch>[^/]*)/(?P=md)",
+        "generic/*/*",
+        ["generic/ab/a", "generic/ab/ab"],
+        ["generic/ab/b"],
+    ),
+    ConversionCase(
+        "${*a}${*b}-${*a}/*",
+        r"(?P<a>[^/]*)(?P<b>[^/]*)\-(?P=a)/[^/]+/?",
+        "*-*/*",
+        ["ab-a/x", "ab-a/x/"],
+        ["ab-b/x"],
+    ),
+    ConversionCase(
+        "${*x}/${*x}.txt", r"(?P<x>[^/]*)/(?P=x)\.txt", "*/*.txt", ["a/a.txt"], ["a/b.txt"]
+    ),
+    # Named wildcards with substitutions
+    ConversionCase(
+        "prefix_${*year}",
+        r"prefix_(?P<year>[0-9][0-9][0-9][0-9])",
+        "prefix_*",
+        ["prefix_2024"],
+        ["prefix_24", "prefix_2024/"],
+        subs={"year": "[0-9][0-9][0-9][0-9]"},
+    ),
+    ConversionCase(
+        "latex-${*name}/${*name}.tex",
+        r"latex\-(?P<name>[^/][^/]*)/(?P=name)\.tex",
+        "latex-*/*.tex",
+        ["latex-a/a.tex"],
+        ["latex-/.tex", "latex-a/b.tex"],
+        subs={"name": "?*"},
+    ),
+    ConversionCase(
+        "sub/${*x}.txt",
+        r"sub/(?P<x>(?:.*/|)[^/]*)\.txt",
+        "sub/*.txt",
+        ["sub/a.txt", "sub/x/y/a.txt"],
+        ["sub/a.csv"],
+        subs={"x": "**/*"},
+    ),
+    ConversionCase(
+        "sub/${*x}a.txt",
+        r"sub/(?P<x>(?:.*/|))a\.txt",
+        "sub/*a.txt",
+        ["sub/a.txt", "sub/x/y/a.txt"],
+        ["sub/ba.txt"],
+        subs={"x": "**/"},
+    ),
+    ConversionCase(
+        "sub/${*x}/a.txt",
+        r"sub/(?P<x>[^a][^/]*)/a\.txt",
+        "sub/*/a.txt",
+        ["sub/b/a.txt", "sub/bc/a.txt"],
+        ["sub/ab/a.txt"],
+        subs={"x": "[!a]*"},
+    ),
 ]
 
-SUPERSET_PATHS = [
-    "a.txt",
-    "sub/",
-    "sub/a.txt",
-    "sub/b/",
-    "sub/b/a.txt",
-    "sub/b/deep/",
-    "sub/b/deep/a.txt",
-    "sub/c/b.txt",
-    "sub/d/d.txt",
-    "sub/b/c/deep/a.txt",
-    "sub/deep/a.txt",
-    "odd[name/x",
-    "odd[name/sub/",
-]
+
+def _conversion_case_id(case: ConversionCase) -> str:
+    return f"{case.pattern} {case.subs}" if case.subs else case.pattern
 
 
-def test_nglob_to_sqlite_glob_superset():
-    """Every path matched by the regex must also be matched by SQLite's GLOB."""
-    con = sqlite3.connect(":memory:")
-    try:
-        nmatch = 0
-        for pattern, subs in SUPERSET_PATTERNS:
+@pytest.mark.parametrize("case", CONVERSION_CASES, ids=_conversion_case_id)
+def test_nglob_to_regex(case: ConversionCase):
+    assert convert_nglob_to_regex(case.pattern, case.subs) == case.regex
+
+
+@pytest.mark.parametrize("case", CONVERSION_CASES, ids=_conversion_case_id)
+def test_nglob_to_sqlite_glob(case: ConversionCase):
+    assert convert_nglob_to_sqlite_glob(case.pattern) == case.sqlite_glob
+
+
+@pytest.mark.parametrize("case", CONVERSION_CASES, ids=_conversion_case_id)
+def test_nglob_conversion_examples(case: ConversionCase):
+    regex = re.compile(case.regex)
+    with contextlib.closing(sqlite3.connect(":memory:")) as con:
+        for path in case.matches:
+            assert regex.fullmatch(path) is not None, path
+            (glob_match,) = con.execute("SELECT ? GLOB ?", (path, case.sqlite_glob)).fetchone()
+            assert glob_match, path
+    for path in case.rejects:
+        assert regex.fullmatch(path) is None, path
+
+
+# Building blocks of the random patterns in `test_nglob_to_sqlite_glob_superset`.
+# The literals contain no `[`, because a `[` followed by any `]` forms a bracket wildcard.
+# A literal `[` is only added at the end of a pattern, where it cannot be closed.
+RANDOM_LITERALS = ["a", "b", "ab", ".txt", "x.y", "]", "-", "_"]
+RANDOM_WILDCARDS = ["*", "**", "?", "[ab]", "[!a]", "[a-c]", "${*n}", "${*m}"]
+RANDOM_SUBS = ["*", "?", "?*", "a*", "[ab]", "**", "**/", "**/*", "*/*", "[!a]*"]
+RANDOM_CHARS = "abcx.[]-_"
+
+
+def _random_pattern(rng: random.Random) -> str:
+    """Join a few random components of literals and wildcards into a pattern."""
+    components = [
+        "".join(rng.choice(RANDOM_LITERALS + RANDOM_WILDCARDS) for _ in range(rng.randint(1, 3)))
+        for _ in range(rng.randint(1, 4))
+    ]
+    pattern = rng.choice(["", "", "**/", "./"]) + "/".join(components)
+    return pattern + rng.choice(["", "", "", "/", "odd["])
+
+
+def _random_text(rng: random.Random, alphabet: str) -> str:
+    return "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 3)))
+
+
+def _random_path(
+    rng: random.Random, pattern: str, subs: dict[str, str], values: dict[str, str]
+) -> str:
+    """Fill in every wildcard of `pattern` with random text that it may match.
+
+    The text may still violate a rule that the regex imposes,
+    such as a component that may not be empty,
+    so the caller tests the result against the regex.
+    """
+    parts = []
+    for i, part in enumerate(RE_ANY_WILD.split(pattern)):
+        if i % 2 == 0:
+            parts.append(part)
+        elif part in ("?", "*", "**"):
+            alphabet = RANDOM_CHARS if part == "*" else RANDOM_CHARS + "/"
+            parts.append(rng.choice(RANDOM_CHARS) if part == "?" else _random_text(rng, alphabet))
+        elif part == "**/":
+            parts.append(rng.choice(["", "a/", "a/b/", "x.y/c/"]))
+        elif part.startswith("["):
+            parts.append(rng.choice(RANDOM_CHARS))
+        else:
+            name = part[3:-1]
+            if name not in values:
+                values[name] = _random_path(rng, subs.get(name, "*"), {}, {})
+            parts.append(values[name])
+    return "".join(parts)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_nglob_to_sqlite_glob_superset(seed: int):
+    """Every path matched by the regex must also be matched by SQLite's GLOB, for any `subs`."""
+    rng = random.Random(seed)
+    nmatch = 0
+    with contextlib.closing(sqlite3.connect(":memory:")) as con:
+        for _ in range(1000):
+            pattern = _random_pattern(rng)
+            subs = {name: rng.choice(RANDOM_SUBS) for name in "nm" if rng.random() < 0.5}
             regex = re.compile(convert_nglob_to_regex(pattern, subs))
             sqlite_glob = convert_nglob_to_sqlite_glob(pattern)
-            for path in SUPERSET_PATHS:
-                if regex.fullmatch(path) is not None:
-                    nmatch += 1
-                    (glob_match,) = con.execute("SELECT ? GLOB ?", (path, sqlite_glob)).fetchone()
-                    assert glob_match, (pattern, subs, sqlite_glob, path)
-        # Make sure the test is not vacuous.
-        assert nmatch > 2 * len(SUPERSET_PATTERNS)
-    finally:
-        con.close()
+            for _ in range(5):
+                path = _random_path(rng, pattern, subs, {})
+                for variant in path, path + "/", path.removesuffix("/"):
+                    if regex.fullmatch(variant) is not None:
+                        nmatch += 1
+                        (glob_match,) = con.execute(
+                            "SELECT ? GLOB ?", (variant, sqlite_glob)
+                        ).fetchone()
+                        assert glob_match, (pattern, subs, sqlite_glob, variant)
+    # Make sure the test is not vacuous.
+    assert nmatch > 5000
 
 
 def test_nglob_to_regex_groups():
