@@ -170,6 +170,33 @@ class TestConventions(ConventionTests):
     )
 ```
 
+## Checking Arguments
+
+An API function should reject an invalid argument with an exception
+instead of defining a step that is bound to fail.
+Such a check looks only at the arguments themselves,
+e.g. the value of an option or the suffix of a path.
+[`make_path_out()`][stepup.core.path.make_path_out] checks a destination in the same way.
+
+An API function never opens a file passed as an argument to check its contents,
+and never requires such a file to exist.
+The function only plans a step,
+and its input files may still have to be built by other steps when `plan.py` runs.
+Whether a file exists at that point depends on the order in which the steps run,
+which must not affect the workflow.
+A check that reads a file would also not be recorded as a dependency,
+so it would not be repeated when the file changes.
+The contents of the files are checked by the program that the step runs,
+e.g. the [console script](console_scripts.md) that belongs to the API function.
+
+A file is only read during planning when the plan itself depends on its contents,
+e.g. a file that lists the steps to define,
+or the variables loaded by [`loadns()`][stepup.core.api.loadns].
+The calling step is then amended with that file as an input,
+so that the plan is made again when the file changes.
+Call `amend(inp=...)` before reading the file,
+for the reasons given in [Dynamic Dependencies](../advanced_topics/dynamic_dependencies.md).
+
 ## Command Dispatch
 
 When a step executes, StepUp's executor automatically selects how to run the command.
