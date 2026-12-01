@@ -4,6 +4,7 @@
 
 import pytest
 
+from stepup.core.exceptions import StepUpError
 from stepup.core.script import _get_path_list
 
 
@@ -12,5 +13,5 @@ def test_get_path_list():
     assert _get_path_list("inp", info, "foo.py", "info") == ["aa", "bb"]
     assert _get_path_list("out", info, "foo.py", "info") == ["cc"]
     assert _get_path_list("vol", info, "foo.py", "info") == []
-    with pytest.raises(TypeError):
+    with pytest.raises(StepUpError):
         _get_path_list("blub", info, "foo.py", "info")

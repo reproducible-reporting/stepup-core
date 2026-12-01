@@ -23,6 +23,7 @@ import attrs
 from parse import parse
 
 from .api import run, static
+from .exceptions import StepUpError
 from .path import Path, format_local_executable
 from .stepinfo import dump_step_info
 
@@ -57,7 +58,7 @@ class ScriptWrapper:
         if get_info is None:
             return False
         if not callable(get_info):
-            raise TypeError(f"The info object in {self._script_path} is not callable.")
+            raise StepUpError(f"The info object in {self._script_path} is not callable.")
         return True
 
     @_has_cases.default
@@ -69,23 +70,23 @@ class ScriptWrapper:
         if all(missing):
             return False
         if any(missing):
-            raise TypeError(
+            raise StepUpError(
                 f"The script {self._script_path} must either define all or none of the following: "
                 "CASE_FMT, cases and case_info"
             )
         if not isinstance(case_fmt, str):
-            raise TypeError(f"The CASE_FMT in {self._script_path} is not a string.")
+            raise StepUpError(f"The CASE_FMT in {self._script_path} is not a string.")
         if not callable(generate_cases):
-            raise TypeError(f"The cases object in {self._script_path} is not callable.")
+            raise StepUpError(f"The cases object in {self._script_path} is not callable.")
         if not callable(get_case_info):
-            raise TypeError(f"The case_info object in {self._script_path} is not callable.")
+            raise StepUpError(f"The case_info object in {self._script_path} is not callable.")
         return True
 
     def __attrs_post_init__(self) -> None:
         if not hasattr(self._object, "run"):
-            raise TypeError(f"Script {self._script_path} has no run function.")
+            raise StepUpError(f"Script {self._script_path} has no run function.")
         if not (self._has_single or self._has_cases):
-            raise TypeError(f"The script {self._script_path} has neither info nor case_info.")
+            raise StepUpError(f"The script {self._script_path} has neither info nor case_info.")
 
     @property
     def has_single(self) -> bool:
@@ -105,9 +106,9 @@ class ScriptWrapper:
             raise NotImplementedError("get_info only works for scripts with an info function")
         info = self._object.info()
         if not isinstance(info, dict):
-            raise TypeError("info must return a dictionary.")
+            raise StepUpError("info must return a dictionary.")
         if not all(isinstance(key, str) for key in info):
-            raise TypeError("All keys of the info dict must be strings.")
+            raise StepUpError("All keys of the info dict must be strings.")
         return info
 
     def get_plan(self) -> tuple[list[str], list[str], list[str]]:
@@ -162,7 +163,7 @@ class ScriptWrapper:
         if not self._has_cases:
             raise NotImplementedError("format only works for scripts with multiple cases")
         if not isinstance(self._object.CASE_FMT, str):
-            raise TypeError("CASE_FMT must be a string")
+            raise StepUpError("CASE_FMT must be a string")
         return self._object.CASE_FMT.format(*args, **kwargs)
 
     def parse(self, argstr: str) -> tuple[tuple[Any, ...], dict[str, Any]]:
@@ -172,7 +173,7 @@ class ScriptWrapper:
         case_fmt = self._object.CASE_FMT
         result = parse(case_fmt, argstr, case_sensitive=True)
         if result is None:
-            raise ValueError(f"Could not parse string '{argstr}' with CASE_FMT '{case_fmt}'.")
+            raise StepUpError(f"Could not parse string '{argstr}' with CASE_FMT '{case_fmt}'.")
         return result.fixed, result.named
 
     def get_case_info(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
@@ -181,9 +182,9 @@ class ScriptWrapper:
             raise NotImplementedError("get_case_info only works for scripts with multiple cases")
         info = self._object.case_info(*args, **kwargs)
         if not isinstance(info, dict):
-            raise TypeError("case_info must return a dictionary.")
+            raise StepUpError("case_info must return a dictionary.")
         if not all(isinstance(key, str) for key in info):
-            raise TypeError("All keys of the info dict must be strings.")
+            raise StepUpError("All keys of the info dict must be strings.")
         return info
 
     def get_case_plan(self, *args: Any, **kwargs: Any) -> tuple[list[str], list[str], list[str]]:
@@ -253,7 +254,7 @@ def driver(obj: Any = None) -> None:
         module_name = frame.f_locals["__name__"]
         obj = sys.modules.get(module_name)
         if obj is None:
-            raise ValueError(
+            raise StepUpError(
                 f"The driver must be called from an imported module, got {module_name}"
             )
     args = parse_args(script_path)
@@ -355,12 +356,12 @@ def _driver_run(script_path: str, args: argparse.Namespace, wrapper: ScriptWrapp
     """Call the `run` function with the appropriate arguments."""
     if args.string == "":
         if not wrapper.has_single:
-            raise RuntimeError(f"Script has no info function: {script_path}")
+            raise StepUpError(f"Script has no info function: {script_path}")
         info = wrapper.filter_info(wrapper.get_info())
         wrapper.run(**info)
         return
     if not wrapper.has_cases:
-        raise RuntimeError(f"Script has no case_info function: {script_path}")
+        raise StepUpError(f"Script has no case_info function: {script_path}")
     case_args, case_kwargs = wrapper.parse(args.string)
     info = wrapper.filter_info(wrapper.get_case_info(*case_args, **case_kwargs))
     wrapper.run(**info)
@@ -372,5 +373,7 @@ def _get_path_list(name: str, info: dict[str, Any], script_path: str, func_name:
     if isinstance(paths, str):
         return [paths]
     if not isinstance(paths, list) or not all(isinstance(path, str) for path in paths):
-        raise TypeError(f"{name} is not a list of strings in function {func_name} in {script_path}")
+        raise StepUpError(
+            f"{name} is not a list of strings in function {func_name} in {script_path}"
+        )
     return paths

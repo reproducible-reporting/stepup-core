@@ -8,6 +8,7 @@ from collections.abc import Collection
 
 import pytest
 
+from stepup.core.exceptions import StepUpError
 from stepup.core.nglob import (
     RE_ANY_WILD,
     NamedGlob,
@@ -93,12 +94,12 @@ def test_iter_wildcard_names(pattern, names):
     ],
 )
 def test_empty_wildcard_name(call):
-    with pytest.raises(ValueError, match="must have a name"):
+    with pytest.raises(StepUpError, match="must have a name"):
         call("bar_${*}.txt")
 
 
 def test_empty_pattern_to_regex():
-    with pytest.raises(ValueError, match="empty pattern"):
+    with pytest.raises(StepUpError, match="empty pattern"):
         convert_nglob_to_regex("")
 
 
@@ -230,6 +231,26 @@ def test_named_glob_single_anonymous():
     assert ng.files() == ["prefix_b.txt"]
     assert next(iter(ng.matches())).single == "prefix_b.txt"
     assert ng.single() == "prefix_b.txt"
+
+
+@pytest.mark.parametrize("paths", [[], ["prefix_a.txt", "prefix_b.txt"]])
+def test_named_glob_single_not_one(paths: list[str]):
+    ng = NamedGlob("*.txt")
+    ng.extend(paths)
+    with pytest.raises(StepUpError, match="not just one"):
+        ng.single()
+
+
+def test_named_glob_match_single_multiple():
+    ng = NamedGlob("${*inp}_*.txt", {"inp": "prefix"})
+    ng.extend(["prefix_a.txt", "prefix_b.txt"])
+    with pytest.raises(StepUpError, match="Multiple files matched"):
+        _ = next(iter(ng.matches())).single
+
+
+def test_named_glob_names_not_allowed():
+    with pytest.raises(StepUpError, match="Named wildcards not allowed"):
+        convert_nglob_to_regex("${*a}", allow_names=False)
 
 
 @pytest.mark.parametrize(

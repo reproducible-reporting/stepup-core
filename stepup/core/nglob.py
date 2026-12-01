@@ -65,6 +65,7 @@ from typing import Self
 
 import attrs
 
+from .exceptions import StepUpError
 from .path import Path
 
 __all__ = (
@@ -156,15 +157,15 @@ class NamedGlobMatch:
 
         Raises
         ------
-        ValueError
+        StepUpError
             If there is not exactly one match.
         """
         result = self._files
         if isinstance(result, list):
             if len(result) == 0:
-                raise ValueError("No files matched.")
+                raise StepUpError("No files matched.")
             if len(result) > 1:
-                raise ValueError("Multiple files matched.")
+                raise StepUpError("Multiple files matched.")
             result = result[0]
         return result
 
@@ -320,12 +321,12 @@ class NamedGlob:
 
         Raises
         ------
-        ValueError
+        StepUpError
             If there is not exactly one match.
         """
         files = self.files()
         if len(files) != 1:
-            raise ValueError(f"There are {len(files)} matches, not just one.")
+            raise StepUpError(f"There are {len(files)} matches, not just one.")
         return files[0]
 
     def __bool__(self) -> bool:
@@ -366,7 +367,7 @@ def iter_wildcard_names(pattern: str) -> Iterator[str]:
 
     Raises
     ------
-    ValueError
+    StepUpError
         If a named wildcard has an empty name.
     """
     for ipart, part in enumerate(RE_ANY_WILD.split(pattern)):
@@ -391,12 +392,12 @@ def _get_wildcard_name(part: str, pattern: str) -> str:
 
     Raises
     ------
-    ValueError
+    StepUpError
         If the name is empty.
     """
     name = part[3:-1]
     if len(name) == 0:
-        raise ValueError(f"A named wildcard must have a name, got '${{*}}' in {pattern}")
+        raise StepUpError(f"A named wildcard must have a name, got '${{*}}' in {pattern}")
     return name
 
 
@@ -425,14 +426,14 @@ def convert_nglob_to_regex(
 
     Raises
     ------
-    ValueError
+    StepUpError
         If the pattern is empty,
         if it contains a named wildcard while `allow_names` is `False`,
         if a named wildcard has an empty name,
         or if a wildcard cannot be converted.
     """
     if len(pattern) == 0:
-        raise ValueError("Cannot convert an empty pattern to a regular expression.")
+        raise StepUpError("Cannot convert an empty pattern to a regular expression.")
     if subs is None:
         subs = {}
     parts = []
@@ -476,7 +477,7 @@ def convert_nglob_to_regex(
                 regex = rf"[^{part[2:-1]}]" if part[1] == "!" else rf"[{part[1:-1]}]"
             elif part.startswith("${*") and part.endswith("}"):
                 if not allow_names:
-                    raise ValueError(f"Named wildcards not allowed in {pattern}")
+                    raise StepUpError(f"Named wildcards not allowed in {pattern}")
                 name = _get_wildcard_name(part, pattern)
                 if name in encountered:
                     regex = rf"(?P={name})"
@@ -487,7 +488,7 @@ def convert_nglob_to_regex(
                     if part_regex == r"[^/]*":
                         star_name = name
             else:
-                raise ValueError(f"Cannot convert wildcard to regex: {part}")
+                raise StepUpError(f"Cannot convert wildcard to regex: {part}")
             if regex is not None and len(regex) > 0:
                 if replace:
                     parts[-1] = regex
@@ -550,7 +551,7 @@ def convert_nglob_to_glob(pattern: str, subs: dict[str, str] | None = None) -> s
 
     Raises
     ------
-    ValueError
+    StepUpError
         If a named wildcard has an empty name.
     """
     if subs is None:

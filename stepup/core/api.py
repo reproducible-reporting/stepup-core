@@ -199,6 +199,8 @@ def static(*paths: StrPath | Iterable[StrPath] | NamedGlob) -> list[Path]:
         or when a pattern ends with a recursive `**` wildcard
         (use `static("dir/")` to declare the directory as a static tree instead,
         and `glob()` when a recursive list of files is needed).
+    StepUpError
+        When a pattern is malformed, e.g. a named wildcard `${*}` without a name.
     EnvVarError
         When an environment variable in a path is undefined,
         or when a path contains an invalid variable identifier.
@@ -332,6 +334,8 @@ def glob(pattern: StrPath, **subs: str) -> NamedGlob:
 
     Raises
     ------
+    StepUpError
+        When the pattern is malformed, e.g. a named wildcard `${*}` without a name.
     GraphError
         When a match is a file that some step builds,
         or when a match lies under the `.stepup` directory.

@@ -104,6 +104,16 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   `sc-render-jinja` stops with an error when the destination is an existing directory
   without a trailing slash, or when the output file would be the template itself,
   which it used to overwrite.
+- **Breaking:** The deprecated `driver()` in `stepup.core.script` raises a `StepUpError`
+  for a mistake in the script that it runs,
+  e.g. an `info` that is not callable or an `inp` that is not a list of strings.
+  It raised a `TypeError`, `ValueError` or `RuntimeError` before.
+- A malformed named glob pattern, e.g. an empty pattern or a wildcard `${*}` without a name,
+  raises a `StepUpError` instead of a `ValueError`, also in `glob()` and `static()`.
+  So do `single()` of `NamedGlob` and `single` of `NamedGlobMatch`
+  when there is not exactly one match.
+  `StepUpError` is a subclass of `ValueError`.
+  Like any `UsageError`, these errors are reported without a traceback.
 
 ### Removed
 
