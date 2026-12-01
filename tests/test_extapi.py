@@ -4,6 +4,7 @@
 
 import contextlib
 import hashlib
+import math
 import os
 import shlex
 import subprocess
@@ -18,6 +19,9 @@ from stepup.core.extapi import (
     _stream_for_record,
     check_in_step,
     check_input_file,
+    check_non_negative_float,
+    check_non_negative_int,
+    check_positive_int,
     child_env,
     console_script,
     convert_env_var,
@@ -549,6 +553,44 @@ def test_check_input_file_fifo(path_tmp: Path):
     with pytest.raises(PathError) as exc_info:
         check_input_file(path_fifo, "tex")
     assert str(exc_info.value) == f"`tex` must be a regular file, got {path_fifo}."
+
+
+@pytest.mark.parametrize("value", [None, 1, 150])
+def test_check_positive_int_valid(value):
+    check_positive_int(value, "resolution")
+
+
+@pytest.mark.parametrize("value", [0, -1, 150.0, True, "150"])
+def test_check_positive_int_invalid(value):
+    with pytest.raises(StepUpError) as exc_info:
+        check_positive_int(value, "resolution")
+    assert str(exc_info.value) == (
+        f"`resolution` must be a strictly positive integer, got {value!r}."
+    )
+
+
+@pytest.mark.parametrize("value", [None, 0, 30])
+def test_check_non_negative_int_valid(value):
+    check_non_negative_int(value, "timeout")
+
+
+@pytest.mark.parametrize("value", [-1, 30.0, False, "30"])
+def test_check_non_negative_int_invalid(value):
+    with pytest.raises(StepUpError) as exc_info:
+        check_non_negative_int(value, "--timeout")
+    assert str(exc_info.value) == f"`--timeout` must be a non-negative integer, got {value!r}."
+
+
+@pytest.mark.parametrize("value", [None, 0, 5, 0.0, 2.5])
+def test_check_non_negative_float_valid(value):
+    check_non_negative_float(value, "margin")
+
+
+@pytest.mark.parametrize("value", [-1, -0.5, math.inf, math.nan, True, "5"])
+def test_check_non_negative_float_invalid(value):
+    with pytest.raises(StepUpError) as exc_info:
+        check_non_negative_float(value, "margin")
+    assert str(exc_info.value) == f"`margin` must be a finite non-negative number, got {value!r}."
 
 
 @attrs.define

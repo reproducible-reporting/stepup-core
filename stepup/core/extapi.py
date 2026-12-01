@@ -9,12 +9,13 @@ who need to interact with the director or filter step dependencies.
 
 import functools
 import hashlib
+import math
 import os
 import shlex
 import subprocess
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from typing import ParamSpec, TypeVar
+from typing import Any, ParamSpec, TypeVar
 
 from .api import get_amended_info, get_info, get_job_i, get_rpc_client, getenv
 from .exceptions import ConfigError, PathError, ReportedError, StepUpError
@@ -26,6 +27,9 @@ from .utils import extract_env_overrides, is_debug, parse_path_filter, truncate_
 __all__ = (
     "check_in_step",
     "check_input_file",
+    "check_non_negative_float",
+    "check_non_negative_int",
+    "check_positive_int",
     "child_env",
     "console_script",
     "convert_env_var",
@@ -152,6 +156,90 @@ def check_input_file(path: StrPath, name: str) -> None:
         raise PathError(f"`{name}` must be a file, got the directory {path}.")
     if not path.is_file():
         raise PathError(f"`{name}` must be a regular file, got {path}.")
+
+
+#
+# Numerical Arguments
+#
+
+
+def check_positive_int(value: Any, name: str) -> None:
+    """Check that an optional argument is a strictly positive integer.
+
+    A `bool` is rejected, although it is a subclass of `int`,
+    because it ends up in a command as `True` or `False`,
+    which a parser with `type=int` does not accept.
+
+    Parameters
+    ----------
+    value
+        The value of the argument, or `None` for the default.
+    name
+        The name of the argument or the option, used in the error message.
+
+    Raises
+    ------
+    StepUpError
+        When `value` is not `None` and not a strictly positive integer,
+        e.g. a float or a boolean.
+    """
+    if value is not None and (not _is_int(value) or value <= 0):
+        raise StepUpError(f"`{name}` must be a strictly positive integer, got {value!r}.")
+
+
+def check_non_negative_int(value: Any, name: str) -> None:
+    """Check that an optional argument is an integer that is zero or positive.
+
+    A `bool` is rejected, for the reason given in `check_positive_int()`.
+
+    Parameters
+    ----------
+    value
+        The value of the argument, or `None` for the default.
+    name
+        The name of the argument or the option, used in the error message.
+
+    Raises
+    ------
+    StepUpError
+        When `value` is not `None` and not a non-negative integer,
+        e.g. a float or a boolean.
+    """
+    if value is not None and (not _is_int(value) or value < 0):
+        raise StepUpError(f"`{name}` must be a non-negative integer, got {value!r}.")
+
+
+def check_non_negative_float(value: Any, name: str) -> None:
+    """Check that an optional argument is a finite number that is zero or positive.
+
+    An `int` is accepted too, but a `bool` is rejected,
+    for the reason given in `check_positive_int()`.
+    These are the values accepted by
+    [`non_negative_float()`][stepup.core.converters.non_negative_float],
+    so that an argument and its environment variable can have the same range.
+
+    Parameters
+    ----------
+    value
+        The value of the argument, or `None` for the default.
+    name
+        The name of the argument or the option, used in the error message.
+
+    Raises
+    ------
+    StepUpError
+        When `value` is not `None` and not a finite non-negative `int` or `float`,
+        e.g. a string, a boolean, `inf` or `nan`.
+    """
+    if value is not None and not (
+        (_is_int(value) or isinstance(value, float)) and math.isfinite(value) and value >= 0
+    ):
+        raise StepUpError(f"`{name}` must be a finite non-negative number, got {value!r}.")
+
+
+def _is_int(value: Any) -> bool:
+    """Tell whether a value is an `int` and not a `bool`."""
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 #

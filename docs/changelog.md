@@ -21,6 +21,9 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ### Added
 
+- `check_positive_int()`, `check_non_negative_int()` and `check_non_negative_float()`
+  in `stepup.core.extapi` check a numerical argument of an API function or a console script,
+  and reject a boolean or a value of the wrong numerical type with a `StepUpError`.
 - The pytest plugin `stepup.core.pytest` registers the capability markers,
   such as `requires_symlinks`, and skips a marked test when the capability is missing.
   They are listed in `CAPABILITY_MARKERS`.

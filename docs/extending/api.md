@@ -234,6 +234,12 @@ A `TypeError` would get a full traceback, which StepUp keeps for bugs in StepUp 
 Check the type of an argument only where the function has to tell types apart,
 e.g. a `resources` argument that is either a string or a dict,
 or where an argument of the wrong type would otherwise end up in a step that is bound to fail.
+For example, a float or a boolean passed for an option that the console script parses
+with `type=int` ends up in the command and makes the step fail.
+[`check_positive_int()`][stepup.core.extapi.check_positive_int],
+[`check_non_negative_int()`][stepup.core.extapi.check_non_negative_int] and
+[`check_non_negative_float()`][stepup.core.extapi.check_non_negative_float]
+reject such values with a `StepUpError`.
 The type annotations cover everything else.
 
 Two cases keep their `TypeError`:
