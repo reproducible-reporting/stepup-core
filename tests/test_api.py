@@ -408,6 +408,40 @@ def test_render_jinja_forwards_duration(captured_step_kwargs):
     assert captured_step_kwargs[-1]["duration"] == 3.5
 
 
+@pytest.mark.parametrize(
+    ("args", "path_out", "env"),
+    [
+        (("${SRC}", {"a": 1}, "out/"), "out/doc.tex", {"SRC"}),
+        (("doc.tex", {"a": 1}, "${OUT}"), "out/doc.tex", {"OUT"}),
+        (("${SRC}", "${VARS}", {"a": 1}, "${OUT}"), "out/doc.tex", {"SRC", "VARS", "OUT"}),
+        (("${SRC}", "${VARS}", "${DST}"), "out/report.tex", {"SRC", "VARS", "DST"}),
+    ],
+)
+def test_render_jinja_env_vars(monkeypatch, args, path_out, env):
+    """The variables are substituted before the output path is derived."""
+    step_calls = []
+    amend_calls = []
+    monkeypatch.setattr(
+        "stepup.core.api.step", lambda command, **kwargs: step_calls.append((command, kwargs))
+    )
+    monkeypatch.setattr("stepup.core.api.amend", lambda **kwargs: amend_calls.append(kwargs))
+    monkeypatch.setenv("SRC", "doc.tex")
+    monkeypatch.setenv("VARS", "vars.py")
+    monkeypatch.setenv("OUT", "out/")
+    monkeypatch.setenv("DST", "out/report.tex")
+    render_jinja(*args)
+    assert len(step_calls) == 1
+    command, kwargs = step_calls[0]
+    paths_inp = ["doc.tex", "vars.py"] if "VARS" in env else ["doc.tex"]
+    words = ["sc-render-jinja", *paths_inp, path_out]
+    if any(isinstance(arg, dict) for arg in args):
+        words.append("""--json='{"a": 1}'""")
+    assert command == " ".join(words)
+    assert kwargs["inp"] == paths_inp
+    assert kwargs["out"] == path_out
+    assert amend_calls == [{"env": env}]
+
+
 def test_shq_single(monkeypatch):
     monkeypatch.setattr("stepup.core.api.amend", noop_amend)
     assert shq("a.txt") == "a.txt"

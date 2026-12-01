@@ -91,6 +91,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ### Fixed
 
+- `render_jinja()` substitutes the environment variables in the paths of the template,
+  the variable files and the destination before it derives the output file.
+  A destination such as `${OUT}` with `OUT=out/` was taken as a file name without a suffix,
+  after which the step was refused because `out/` is a directory.
 - `loadns()` amends the step with its files before it reads them,
   so a step that loads a file built by another step is deferred until the file exists,
   instead of failing on the missing file.

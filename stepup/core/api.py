@@ -2032,6 +2032,14 @@ def render_jinja(
         When the first argument is not a path to a template,
         or when the last argument is not a path to a destination,
         or when any of the variable arguments is neither a path nor a dictionary.
+
+    Notes
+    -----
+    Environment variables in the paths of the template, the variable files and the destination
+    are substituted immediately,
+    and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
+    These substitutions are based on the state of `os.environ` in the calling script,
+    at the time this function is called, not when the template is actually rendered.
     """
     # Parse the positional arguments
     if len(args) < 3:
@@ -2042,18 +2050,16 @@ def render_jinja(
     path_template = args[0]
     if not isinstance(path_template, (str, os.PathLike)):
         raise TypeError("The template argument must be a path.")
-    path_template = coerce_path(path_template)
     dest = args[-1]
     if not isinstance(dest, (str, os.PathLike)):
         raise TypeError("The destination argument must be a path.")
-    dest = coerce_path(dest)
     variables = {}
     paths_variables = []
     for arg in args[1:-1]:
         if isinstance(arg, dict):
             variables.update(arg)
         elif isinstance(arg, (str, os.PathLike)):
-            paths_variables.append(coerce_path(arg))
+            paths_variables.append(arg)
         else:
             raise TypeError("The variables arguments must be paths or dictionaries.")
 
@@ -2063,8 +2069,12 @@ def render_jinja(
         raise StepUpError(f"Unsupported mode {mode!r}. Must be one of {modes}")
     if len(paths_variables) == 0 and len(variables) == 0:
         raise StepUpError("At least one file with variable definitions needed.")
-    path_out = make_path_out(path_template, dest, None)
-    paths_inp = [path_template, *paths_variables]
+    with subs_env_vars() as subs_env:
+        su_path_template = subs_env(path_template)
+        su_paths_variables = [subs_env(path) for path in paths_variables]
+        su_dest = subs_env(dest)
+    path_out = make_path_out(su_path_template, su_dest, None)
+    paths_inp = [su_path_template, *su_paths_variables]
 
     # Create the command
     words = ["sc-render-jinja", shq(paths_inp), shq(path_out)]
