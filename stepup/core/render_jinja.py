@@ -86,11 +86,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--mode",
         choices=RENDER_JINJA_MODES,
-        help="The delimiter style. "
-        "plain uses the default Jinja delimiters with curly brackets, e.g. {{ }}, "
-        "and latex replaces them by angle brackets, e.g. << >>. "
+        help="The style of the Jinja delimiters. "
         "The default, auto, selects latex when the output file has the extension .tex, "
-        "and plain otherwise.",
+        "and plain otherwise. "
+        "The style plain uses the default Jinja delimiters with curly brackets, e.g. {{ }}, "
+        "and latex replaces them by angle brackets, e.g. << >>.",
         default=DEFAULT_RENDER_JINJA_MODE,
     )
     parser.add_argument(

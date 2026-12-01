@@ -2042,11 +2042,11 @@ def render_jinja(
         a directory with a trailing slash, or a file.
         When it is a directory, the output has the name of the template.
     mode
-        The format of the Jinja placeholders:
+        The style of the Jinja delimiters:
 
         - The default (`auto`) selects `latex` when the output file has the extension `.tex`,
           and `plain` otherwise.
-        - The `plain` format is the default Jinja style with curly brackets: `{{ }}` etc.
+        - The `plain` style uses the default Jinja delimiters with curly brackets: `{{ }}` etc.
         - The `latex` style replaces curly brackets by angle brackets: `<< >>` etc.
     optional, resources, duration
         See [`step()`][stepup.core.api.step] for more information.
