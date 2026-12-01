@@ -62,6 +62,114 @@ A few things to keep in mind:
   This makes it easier to understand how the API calls in `plan.py`
   relate to the commands executed in a workflow.
 
+## Signatures of API Functions
+
+The API functions of an extension are called in `plan.py` together with those of StepUp Core,
+so their arguments follow the conventions of [`step()`][stepup.core.api.step]
+and [`run()`][stepup.core.api.run].
+`ConventionTests` in `stepup.core.pytest` checks these conventions,
+see [Testing the Signatures](#testing-the-signatures).
+
+### Positional and Keyword-Only Arguments
+
+The paths of the files that a step is about, usually its main inputs, are positional arguments.
+They are followed by the destination `dest`, if the function has one.
+The options that the API functions of StepUp Core have as well
+are keyword-only wherever they appear:
+`inp`, `env`, `out`, `vol`, `workdir`, `optional`, `resources`, `duration` and `path_step_info`.
+Make the other options keyword-only too, so that a call in `plan.py` names them,
+even though the test only checks the options in this list.
+
+### Names of Path Arguments
+
+- **An argument with the same meaning as in `step()` keeps its short name:**
+  `inp`, `out`, `vol` and `workdir`, and `dest` for the destination.
+  Users know these names from StepUp Core, so `path_workdir` or `paths_inp` is an error.
+- **Every other path argument has a long name**,
+  which is `paths` or starts with `path_` or `paths_`, e.g. `path_tex` or `paths_css`.
+  This holds for positional arguments as well.
+  The long form keeps a path apart from the object that the file holds.
+  For example, the file to which a step writes its [`StepInfo`][stepup.core.stepinfo.StepInfo]
+  is an option `path_step_info`, so that a call
+  `step_info = convert_jupyter("demo.ipynb", path_step_info="demo.json")`
+  does not use the same name for the returned object and for the file.
+
+An argument is a path argument when its annotation is `StrPath`,
+optional or not, or a collection of it, e.g. `Collection[StrPath]`,
+see [Path Coercion](#path-coercion).
+A mapping, e.g. `dict[str, StrPath]`, is not a path argument.
+
+The long names do not apply to StepUp Core itself,
+whose positional arguments are named after what they are, e.g. `command` of `run()`
+or `src` and `dst` of [`copy()`][stepup.core.api.copy].
+The deprecated `step_info` argument of [`script()`][stepup.core.api.script]
+does not follow them either.
+
+### The Destination Argument
+
+For StepUp extensions, it is recommended to name the destination parameter `dest`,
+as [`make_path_out()`][stepup.core.path.make_path_out] does,
+and to place it right after the positional input path(s) and before the keyword-only arguments.
+Additional input paths may be passed as keyword-only arguments.
+Give `dest` the default `None` when the function can derive a sensible output path from its input.
+For example, `convert_svg(path_svg, dest=None)` can write a PNG file next to the SVG file.
+Make `dest` required when there is no such default,
+for example when the derived path would be the input itself,
+or when there is no single input to derive it from.
+Describe in the docstring which destinations `dest` accepts
+and which file extensions the output may have.
+StepUp Core's `copy()` names its destination `dst` instead,
+because it pairs with `src`, as in `shutil.copy()`.
+
+### When to Offer `optional`
+
+An API function need not have an argument `optional`,
+but when it has one, it is keyword-only.
+
+An optional step only runs when a step that needs one of its outputs runs.
+So `optional` only makes sense for a step whose outputs are likely to be inputs of follow-up steps,
+because those steps then decide whether the optional step is needed.
+A step whose main job is something other than writing its outputs
+is needed for that job, not for its outputs, which are then mostly side effects.
+For example, `check_hrefs()` in StepUp Report checks links,
+and `sync_zenodo()` in StepUp Data uploads files to Zenodo,
+so neither of them has an argument `optional`.
+
+### Testing the Signatures
+
+[`ConventionTests`][stepup.core.pytest.ConventionTests]
+checks the signatures of the functions in `__all__` of the module `api` of a package
+(see [Testing an Extension](testing.md) for how to use it),
+and reports every argument that breaks one of the conventions above.
+Other names in `__all__`, e.g. classes, are not checked.
+The following attributes of a subclass adapt the test to a package:
+
+- `api_exceptions` lists the arguments that are exempt from all conventions,
+  as `function.argument`, each with a comment that gives the reason.
+  An exception that is not needed makes the test fail,
+  so that the list does not outlive its reasons.
+- `api_module` names another module, relative to the package,
+  or skips the test when it is `None`.
+- `api_long_path_names = False` stops the test from requiring the long names,
+  which StepUp Core itself does.
+
+An argument that names an executable is a typical exception,
+because it is usually the name of a program on the `PATH`, not a file in the workflow.
+Another one is a path that is the subject of the step but has a short name,
+such as the job directory `workdir` of `sbatch()` in StepUp Queue, which is positional:
+
+```python
+from stepup.core.pytest import ConventionTests
+
+
+class TestConventions(ConventionTests):
+    package = "stepup.spam"
+    api_exceptions = (
+        # The program is looked up in PATH unless it is given as a path.
+        "compile_spam.spam",
+    )
+```
+
 ## Command Dispatch
 
 When a step executes, StepUp's executor automatically selects how to run the command.
@@ -346,19 +454,9 @@ so that its extension can select the output format.
 `make_path_out()` is the mechanism behind the `dst` argument of [`copy()`][stepup.core.api.copy],
 and it is handy whenever an API function turns one input file into a derived output.
 
-For StepUp extensions, it is recommended to name the destination parameter `dest`,
-as `make_path_out()` does,
-and to place it right after the positional input path(s) and before the keyword-only arguments.
-Additional input paths may be passed as keyword-only arguments.
-Give `dest` the default `None` when the function can derive a sensible output path from its input.
-For example, `convert_svg(path_svg, dest=None)` can write a PNG file next to the SVG file.
-Make `dest` required when there is no such default,
-for example when the derived path would be the input itself,
-or when there is no single input to derive it from.
-Describe in the docstring which destinations `dest` accepts
-and which file extensions the output may have.
-StepUp Core's `copy()` names its destination `dst` instead,
-because it pairs with `src`, as in `shutil.copy()`.
+An API function of an extension that uses `make_path_out()`
+takes the destination as an argument `dest`,
+see [The Destination Argument](#the-destination-argument).
 
 ### Director-Relative Translation
 

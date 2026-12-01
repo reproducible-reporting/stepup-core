@@ -10,6 +10,7 @@ import functools
 import importlib.metadata
 import importlib.resources
 import importlib.util
+import inspect
 import os
 import re
 import shlex
@@ -17,7 +18,9 @@ import shutil
 import signal
 import subprocess
 import sys
-from collections.abc import Callable, Mapping, Sequence
+import types
+import typing
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TextIO
 
 import attrs
@@ -892,6 +895,82 @@ def _get_dunder_all(path: Path) -> tuple[str, ...] | None:
     return None
 
 
+_API_KEYWORD_ONLY = frozenset(
+    [
+        "inp",
+        "env",
+        "out",
+        "vol",
+        "workdir",
+        "optional",
+        "resources",
+        "duration",
+        "path_step_info",
+    ]
+)
+"""The options of an API function that must be keyword-only wherever they appear."""
+
+_API_SHORT_NAMES = ("dest", "inp", "out", "vol", "workdir")
+"""The names of path arguments that keep the short form of `step()` and `run()`."""
+
+
+def _is_path_annotation(annotation) -> bool:
+    """Whether an annotation accepts a path, alone, optional or in a collection.
+
+    A mapping, e.g. `dict[str, StrPath]`, is not a collection of paths,
+    and neither is `str`, although it is iterable.
+    """
+    origin = typing.get_origin(annotation)
+    if origin is typing.Union or origin is types.UnionType:
+        return any(_is_path_annotation(arg) for arg in typing.get_args(annotation))
+    cls = annotation if origin is None else origin
+    if not isinstance(cls, type) or issubclass(cls, str | Mapping):
+        return False
+    if issubclass(cls, os.PathLike):
+        return True
+    return (
+        origin is not None
+        and issubclass(cls, Iterable)
+        and any(_is_path_annotation(arg) for arg in typing.get_args(annotation))
+    )
+
+
+def _api_violations(function: Callable, long_path_names: bool) -> dict[str, list[str]]:
+    """Check the signature of an API function against the conventions of StepUp.
+
+    Parameters
+    ----------
+    function
+        The API function to check.
+    long_path_names
+        Whether every path argument without a short name must be named in the long form.
+
+    Returns
+    -------
+    violations
+        For each argument that breaks a convention, the descriptions of the broken conventions.
+    """
+    violations = {}
+    for parameter in inspect.signature(function, eval_str=True).parameters.values():
+        name = parameter.name
+        found = []
+        if name in _API_KEYWORD_ONLY and parameter.kind != inspect.Parameter.KEYWORD_ONLY:
+            found.append("must be keyword-only")
+        prefix, _, short = name.partition("_")
+        if prefix in ("path", "paths") and short in _API_SHORT_NAMES:
+            found.append(f"must be named {short}, as in step()")
+        if (
+            long_path_names
+            and name not in _API_SHORT_NAMES
+            and not (name == "paths" or name.startswith(("path_", "paths_")))
+            and _is_path_annotation(parameter.annotation)
+        ):
+            found.append("is a path, so its name must be paths or start with path_ or paths_")
+        if found:
+            violations[name] = found
+    return violations
+
+
 class ConventionTests:
     """Tests for coding conventions that ruff cannot express, shared by all StepUp packages.
 
@@ -932,13 +1011,59 @@ class ConventionTests:
     e.g. in a package that has not been adapted to Windows.
     """
 
+    api_module: str | None = "api"
+    """The name of the module with the API functions, relative to `package`.
+
+    The signatures of the functions in its `__all__` must follow the conventions
+    described in [Signatures of API Functions](../extending/api.md#signatures-of-api-functions).
+    Set this to `None` to skip the test of these conventions,
+    e.g. in a package that has no such module.
+    """
+
+    api_exceptions: tuple[str, ...] = ()
+    """The arguments of API functions that need not follow the conventions of their signatures.
+
+    Each argument is given as `function.argument`, e.g. `sbatch.workdir`,
+    and it is exempt from all conventions.
+    An exception must be needed:
+    one for an argument that follows the conventions makes the tests fail.
+    """
+
+    api_long_path_names: bool = True
+    """Whether every path argument without a short name must be named in the long form.
+
+    Set this to `False` to test only the other conventions of the signatures of API functions.
+    """
+
     def pytest_generate_tests(self, metafunc):
-        """Parametrize the per-module tests over the modules of `package`."""
+        """Parametrize the tests over the modules of `package` or over its API functions."""
         if "module_path" in metafunc.fixturenames:
-            if self.package is None:
-                raise ValueError(f"{type(self).__name__} does not define the package to test.")
-            paths = _find_module_paths(self.package)
+            paths = _find_module_paths(self._require_package())
             metafunc.parametrize("module_path", paths, ids=[self._rel(path) for path in paths])
+        if "api_name" in metafunc.fixturenames:
+            if self.api_module is None:
+                names = [pytest.param(None, marks=pytest.mark.skip(reason="api_module is None"))]
+            else:
+                names = list(self._api_functions())
+            metafunc.parametrize("api_name", names)
+
+    def _require_package(self) -> str:
+        """Return `package`, which a subclass must define."""
+        if self.package is None:
+            raise ValueError(f"{type(self).__name__} does not define the package to test.")
+        return self.package
+
+    def _api_functions(self) -> dict[str, Callable]:
+        """The functions in `__all__` of the API module, by their exported names.
+
+        Other exported names, e.g. classes, are left out.
+        """
+        module = importlib.import_module(f"{self._require_package()}.{self.api_module}")
+        return {
+            name: getattr(module, name)
+            for name in module.__all__
+            if inspect.isfunction(getattr(module, name))
+        }
 
     def _rel(self, module_path: Path) -> str:
         """The path of a module relative to the package directory, e.g. `sub/mod.py`."""
@@ -1033,6 +1158,45 @@ class ConventionTests:
             f"{self._rel(module_path)} uses {sorted(found)}: "
             "import Path from stepup.core.path, write '/' as the separator "
             "and use the methods of Path instead of os.path"
+        )
+
+    def test_api_signature(self, api_name: str):
+        """The signature of an API function follows the conventions of StepUp.
+
+        The conventions are described in
+        [Signatures of API Functions](../extending/api.md#signatures-of-api-functions).
+        """
+        function = self._api_functions()[api_name]
+        violations = {
+            argument: found
+            for argument, found in _api_violations(function, self.api_long_path_names).items()
+            if f"{api_name}.{argument}" not in self.api_exceptions
+        }
+        assert not violations, (
+            f"The signature of {self.api_module}.{api_name}() breaks the conventions "
+            "of API functions: "
+            + "; ".join(
+                f"{argument} {', '.join(found)}" for argument, found in sorted(violations.items())
+            )
+            + ". List an argument in api_exceptions when it cannot follow them."
+        )
+
+    def test_api_exceptions_needed(self):
+        """Every argument in `api_exceptions` breaks a convention of the signatures."""
+        if self.api_module is None:
+            pytest.skip("api_module is None")
+        functions = self._api_functions()
+        needless = []
+        for exception in self.api_exceptions:
+            api_name, _, argument = exception.partition(".")
+            function = functions.get(api_name)
+            if function is None or argument not in _api_violations(
+                function, self.api_long_path_names
+            ):
+                needless.append(exception)
+        assert not needless, (
+            f"Not an argument of a function in {self.api_module}.__all__ "
+            f"that breaks a convention: {needless}"
         )
 
 

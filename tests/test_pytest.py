@@ -3,21 +3,27 @@
 """Unit tests for the helpers in `stepup.core.pytest`."""
 
 import importlib.metadata
+import pathlib
 import re
 import sys
+import types
+from collections.abc import Collection, Iterable
 
 import pytest
 
 import stepup.core.pytest
 from stepup.core.enums import ReturnCode
-from stepup.core.path import Path
+from stepup.core.path import Path, StrPath
 from stepup.core.pytest import (
     EXAMPLE_RC,
     EXAMPLE_RC_COPY,
     STDERR_BEGIN,
     STDERR_END,
+    ConventionTests,
     EnvVarTests,
     OutputRule,
+    _api_violations,
+    _is_path_annotation,
     finalize_output,
     install_example_rc,
     mask_file_modes,
@@ -422,3 +428,134 @@ def test_env_var_tests_entry_point(package, message):
     Tests.package = package
     with pytest.raises(AssertionError, match=message):
         Tests().test_registry()
+
+
+@pytest.mark.parametrize(
+    ("annotation", "result"),
+    [
+        (StrPath, True),
+        (StrPath | None, True),
+        (pathlib.Path, True),
+        (Collection[StrPath], True),
+        (StrPath | Iterable[StrPath], True),
+        (tuple[StrPath, ...], True),
+        (str, False),
+        (str | None, False),
+        (Collection[str], False),
+        (dict[str, StrPath], False),
+        (bool, False),
+    ],
+)
+def test_is_path_annotation(annotation, result: bool):
+    assert _is_path_annotation(annotation) == result
+
+
+def api_good(
+    path_src: StrPath,
+    dest: StrPath | None = None,
+    *,
+    paths_extra: Collection[StrPath] = (),
+    inp: Collection[StrPath] = (),
+    workdir: StrPath = "./",
+    path_step_info: StrPath | None = None,
+    sysinp: dict[str, StrPath] | None = None,
+    optional: bool = False,
+    duration: float | None = None,
+):
+    pass
+
+
+def api_bad(
+    workdir: StrPath,
+    step_info: StrPath,
+    optional: bool = False,
+    *,
+    path_workdir: StrPath = "./",
+    paths_inp: Collection[StrPath] = (),
+):
+    pass
+
+
+def test_api_violations_good():
+    assert _api_violations(api_good, True) == {}
+
+
+def test_api_violations_bad():
+    assert _api_violations(api_bad, True) == {
+        "workdir": ["must be keyword-only"],
+        "step_info": ["is a path, so its name must be paths or start with path_ or paths_"],
+        "optional": ["must be keyword-only"],
+        "path_workdir": ["must be named workdir, as in step()"],
+        "paths_inp": ["must be named inp, as in step()"],
+    }
+
+
+def test_api_violations_short_path_names():
+    assert "step_info" not in _api_violations(api_bad, False)
+
+
+class FakeApiTests(ConventionTests):
+    package = "fake_api_pkg"
+
+
+@pytest.fixture
+def fake_api(monkeypatch):
+    """Install a package `fake_api_pkg` whose API module exports `api_good` and `api_bad`."""
+    package = types.ModuleType("fake_api_pkg")
+    module = types.ModuleType("fake_api_pkg.api")
+    module.__all__ = ("ApiClass", "api_bad", "api_good")
+    module.ApiClass = type("ApiClass", (), {"__init__": api_bad})
+    module.api_bad = api_bad
+    module.api_good = api_good
+    package.api = module
+    monkeypatch.setitem(sys.modules, "fake_api_pkg", package)
+    monkeypatch.setitem(sys.modules, "fake_api_pkg.api", module)
+
+
+def test_api_functions(fake_api):
+    assert FakeApiTests()._api_functions() == {"api_bad": api_bad, "api_good": api_good}
+
+
+def test_api_signature_good(fake_api):
+    FakeApiTests().test_api_signature("api_good")
+
+
+def test_api_signature_bad(fake_api):
+    message = (
+        r"api\.api_bad\(\) breaks .*: optional must be keyword-only; "
+        r"path_workdir must be named workdir, as in step\(\); .*; workdir must be keyword-only\."
+    )
+    with pytest.raises(AssertionError, match=message):
+        FakeApiTests().test_api_signature("api_bad")
+
+
+def test_api_exceptions(fake_api):
+    class Tests(FakeApiTests):
+        api_exceptions = (
+            "api_bad.workdir",
+            "api_bad.step_info",
+            "api_bad.optional",
+            "api_bad.path_workdir",
+            "api_bad.paths_inp",
+        )
+
+    Tests().test_api_signature("api_bad")
+    Tests().test_api_exceptions_needed()
+
+
+def test_api_exceptions_needless(fake_api):
+    class Tests(FakeApiTests):
+        api_exceptions = ("api_bad.workdir", "api_good.dest", "api_bad.spam", "ApiClass.workdir")
+        api_long_path_names = False
+
+    message = r"\['api_good\.dest', 'api_bad\.spam', 'ApiClass\.workdir'\]"
+    with pytest.raises(AssertionError, match=message):
+        Tests().test_api_exceptions_needed()
+
+
+def test_api_module_none():
+    class Tests(FakeApiTests):
+        api_module = None
+
+    with pytest.raises(pytest.skip.Exception):
+        Tests().test_api_exceptions_needed()

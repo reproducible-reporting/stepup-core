@@ -38,6 +38,13 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   of the developer, to test how it shows the variables of a package.
 - `symlinks_available()`, `fifo_available()` and `usr_bin_env_available()`
   in `stepup.core.platform.oscompat`.
+- `ConventionTests` in `stepup.core.pytest` checks the signatures of the functions
+  in the module `api` of a package:
+  the options of `step()` are keyword-only and keep their short names,
+  and every other path argument has a name that starts with `path_` or `paths_`.
+  The attributes `api_module`, `api_exceptions` and `api_long_path_names` adapt the test.
+  The conventions are documented in
+  [Signatures of API Functions](extending/api.md#signatures-of-api-functions).
 
 ### Changed
 

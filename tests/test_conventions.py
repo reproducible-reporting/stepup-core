@@ -58,6 +58,9 @@ class TestConventions(ConventionTests):
     package = "stepup.core"
     # `path.py` defines the `Path` class on top of the `path` library.
     native_path_modules = ("path.py",)
+    # The positional arguments of `step()`, `run()`, `copy()`, ... are named after
+    # what they are (`command`, `src`, ...), and are the reference for the short names.
+    api_long_path_names = False
 
 
 def _units() -> list[str]:

@@ -51,6 +51,9 @@ holds test utilities that extension packages can reuse:
   most importantly that every module declares `__all__`
   and that no module imports a name another module does not export.
   The tests cover the modules of subpackages as well.
+  They also check that the signatures of the functions in the module `api` follow the
+  [conventions for API functions](api.md#signatures-of-api-functions),
+  which that page explains together with the attributes that adapt the test to a package.
   Subclass it in a test module and name the package to be tested:
 
     ```python
