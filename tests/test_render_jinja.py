@@ -118,13 +118,20 @@ def test_main_dest_equals_template(template_dir: Path, capsys: pytest.CaptureFix
     assert Path("template.txt").read_text(encoding="utf-8") == "Hello {{ name }}!\n"
 
 
-def test_main_variables_unsupported_suffix(template_dir: Path, capsys: pytest.CaptureFixture):
-    Path("variables.txt").write_text("name = Alice\n", encoding="utf-8")
+def test_main_variables_unsupported_extension(template_dir: Path, capsys: pytest.CaptureFixture):
+    # The extension is checked before any file is read, so the file need not exist.
     with pytest.raises(SystemExit) as exc_info:
-        main(["template.txt", "variables.txt", "out/"])
-    assert exc_info.value.code == 1
-    err = capsys.readouterr().err
-    assert err.startswith("sc-render-jinja: error: ")
-    assert "variables.txt" in err
-    assert "Traceback" not in err
+        main(["template.txt", "variables.json", "variables.txt", "out/"])
+    assert exc_info.value.code == 2
+    message = (
+        "sc-render-jinja: error: `variables` must have the extension "
+        "`.json`, `.toml`, `.yaml`, `.yml` or `.py`, got variables.txt.\n"
+    )
+    assert capsys.readouterr().err.endswith(message)
     assert not Path("out/template.txt").exists()
+
+
+def test_main_variables_extension_any_case(template_dir: Path):
+    Path("variables.JSON").write_text('{"name": "Bob"}', encoding="utf-8")
+    main(["template.txt", "variables.JSON", "out/"])
+    assert Path("out/template.txt").read_text(encoding="utf-8") == "Hello Bob!\n"

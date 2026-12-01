@@ -57,6 +57,7 @@ from .constants import (
     DEFAULT_RENDER_JINJA_MODE,
     DIRECTOR_LOG_DESCRIPTION,
     DIRECTOR_SOCKET_SENTINEL,
+    LOADNS_EXTENSIONS,
     RENDER_JINJA_MODES,
     RESERVED_ENV_VARS,
 )
@@ -1901,7 +1902,7 @@ def loadns(
     with subs_env_vars() as subs_env:
         su_paths_variables = [subs_env(path_var) for path_var in paths_variables]
     extensions = [
-        check_extension(path_var, (".json", ".toml", ".yaml", ".yml", ".py"), "paths_variables")
+        check_extension(path_var, LOADNS_EXTENSIONS, "paths_variables")
         for path_var in su_paths_variables
     ]
     # A file that another step still has to build raises InputNotFoundError here,
@@ -2046,6 +2047,9 @@ def render_jinja(
         when any of the variable arguments is neither a path nor a dictionary,
         when `mode` is not one of `'auto'`, `'plain'`, or `'latex'`,
         or when no variables are given, neither as a file nor as a dictionary.
+    PathError
+        When a file with variables does not have a `.json`, `.toml`, `.yaml`,
+        `.yml`, or `.py` extension.
     TypeError
         When fewer than three positional arguments are given.
 
@@ -2092,6 +2096,8 @@ def render_jinja(
         su_path_template = subs_env(path_template)
         su_paths_variables = [subs_env(path) for path in paths_variables]
         su_dest = subs_env(dest)
+    for su_path_variables in su_paths_variables:
+        check_extension(su_path_variables, LOADNS_EXTENSIONS, "variables")
     path_out = make_path_out(su_path_template, su_dest, None)
     paths_inp = [su_path_template, *su_paths_variables]
 

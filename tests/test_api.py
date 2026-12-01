@@ -439,6 +439,28 @@ def test_render_jinja_too_few_args():
         render_jinja("doc.tex", "out.txt")
 
 
+def test_render_jinja_variables_unsupported_extension(captured_step_kwargs):
+    message = (
+        r"`variables` must have the extension `\.json`, `\.toml`, `\.yaml`, `\.yml` or `\.py`, "
+        r"got v\.csv\."
+    )
+    with pytest.raises(PathError, match=message):
+        render_jinja("t.txt", "a.json", "v.csv", "o.txt")
+    assert captured_step_kwargs == []
+
+
+def test_render_jinja_variables_extension_after_substitution(monkeypatch, captured_step_kwargs):
+    monkeypatch.setenv("VARS", "v.csv")
+    with pytest.raises(PathError, match=r"`variables` .* got v\.csv\."):
+        render_jinja("t.txt", "${VARS}", "o.txt")
+    assert captured_step_kwargs == []
+
+
+def test_render_jinja_variables_extension_any_case(captured_step_kwargs):
+    render_jinja("t.txt", "a.JSON", "b.Yml", "c.TOML", "d.PY", "o.txt")
+    assert captured_step_kwargs[-1]["inp"] == ["t.txt", "a.JSON", "b.Yml", "c.TOML", "d.PY"]
+
+
 @pytest.mark.parametrize(
     ("args", "path_out", "env"),
     [

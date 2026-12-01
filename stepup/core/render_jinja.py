@@ -15,10 +15,18 @@ from typing import Any
 import jinja2
 
 from .api import amend, loadns
-from .constants import DEFAULT_RENDER_JINJA_MODE, RENDER_JINJA_MODES
+from .constants import DEFAULT_RENDER_JINJA_MODE, LOADNS_EXTENSIONS, RENDER_JINJA_MODES
 from .exceptions import PathError
 from .extapi import console_script, get_local_import_paths
-from .path import Path, StrPath, coerce_str, lower_extension, make_path_out, to_slash
+from .path import (
+    Path,
+    StrPath,
+    check_extension,
+    coerce_str,
+    lower_extension,
+    make_path_out,
+    to_slash,
+)
 
 __all__ = ("main", "render_jinja_file", "render_jinja_str")
 
@@ -82,6 +90,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     args = parser.parse_args(argv)
     try:
+        for path_variables in args.variables:
+            check_extension(path_variables, LOADNS_EXTENSIONS, "variables")
         args.path_out = make_path_out(args.template, args.dest, None, reject_existing_dir=True)
     except PathError as exc:
         parser.error(str(exc))

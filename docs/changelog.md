@@ -136,7 +136,12 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   which it used to overwrite.
   Its `--help` lists the variable files as `variables` instead of `paths_variables`.
 - `sc-render-jinja` reports a `StepUpError` or a `ConfigError` as a message without a traceback,
-  e.g. for a variables file with an unsupported extension, also when it is run by hand.
+  e.g. for an undefined environment variable in the path of a variables file,
+  also when it is run by hand.
+- `render_jinja()` raises a `PathError` when a variables file has an unsupported extension,
+  instead of defining a step that fails when it runs.
+  `sc-render-jinja` checks the extensions before it reads any variables file,
+  and its message names the positional argument `variables`.
 - **Breaking:** The deprecated `driver()` in `stepup.core.script` raises a `StepUpError`
   for a mistake in the script that it runs,
   e.g. an `info` that is not callable or an `inp` that is not a list of strings.

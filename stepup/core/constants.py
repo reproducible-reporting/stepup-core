@@ -15,6 +15,7 @@ __all__ = (
     "FAIL_LOG",
     "GRAPH_DB",
     "JOBLOG_CSV",
+    "LOADNS_EXTENSIONS",
     "PERF_DATA",
     "PLAN_PY",
     "PROGRESS_REFRESH_DELAY",
@@ -55,6 +56,9 @@ PLAN_PY = Path("plan.py")
 # so it makes the variable name a socket that cannot be connected to
 # instead of leaving it unset, which would silently yield a dummy client.
 DIRECTOR_SOCKET_SENTINEL = "_invalid_socket_for_director_process_"
+
+# The extensions of the variable files that `loadns()` can read.
+LOADNS_EXTENSIONS = (".json", ".toml", ".yaml", ".yml", ".py")
 
 # The delimiter styles supported by the `render-jinja` console script,
 # in the order in which they are shown to the user.
