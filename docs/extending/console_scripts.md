@@ -32,12 +32,13 @@ This can be paired with a [custom API function](api.md), e.g. in `your.package.a
 
 ```python
 from stepup.core.api import run, shq
-from stepup.core.path import StrPath
+from stepup.core.path import StrPath, make_path_out
 from stepup.core.stepinfo import StepInfo
 
 
-def my_prog(path_inp: StrPath, dest: StrPath) -> StepInfo:
-    return run(f"my-prog {shq(path_inp)} {shq(dest)}", inp=path_inp, out=dest)
+def my_prog(path_inp: StrPath, dest: StrPath | None = None) -> StepInfo:
+    path_out = make_path_out(path_inp, dest, ".out")
+    return run(f"my-prog {shq(path_inp)} {shq(path_out)}", inp=path_inp, out=path_out)
 ```
 
 When a user calls `my_prog()` in a workflow `plan.py`,
@@ -65,7 +66,9 @@ from stepup.core.path import make_path_out
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse and check the command-line arguments of `my-prog`."""
-    parser = argparse.ArgumentParser(prog="my-prog")
+    parser = argparse.ArgumentParser(
+        prog="my-prog", description="Convert an input file to an output file."
+    )
     parser.add_argument("inp", help="The input file.")
     parser.add_argument(
         "dest",
@@ -74,7 +77,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     args = parser.parse_args(argv)
     try:
-        args.path_out = make_path_out(args.inp, args.dest, ".out", reject_existing_dir=True)
+        args.path_out = make_path_out(
+            args.inp,
+            args.dest,
+            ".out",
+            reject_existing_dir=True,
+        )
     except PathError as exc:
         parser.error(str(exc))
     return args
@@ -82,8 +90,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 A directory as `dest` requires a trailing slash, also on the command line,
 so that its meaning does not depend on what exists on disk.
-With `reject_existing_dir=True`, `make_path_out()` reports an existing directory
-without a trailing slash, and suggests the destination with the slash.
+
+With `reject_existing_dir=True`, `make_path_out()` looks at the disk,
+but only to improve the error message, never to change the output path.
+It reports an existing directory without a trailing slash,
+and suggests the destination with the slash.
 Without it, the error would be a misleading one about the extension of the output,
 or an `IsADirectoryError` when the output is written.
 An API function does not pass `reject_existing_dir=True`,
@@ -93,6 +104,9 @@ and an unrecorded read of the disk would make the workflow graph depend on its s
 A console script handles an option without effect in the same way as its API function,
 following [Options Without Effect](api.md#options-without-effect):
 it rejects the option only when ignoring it would change the output.
+For example, a resolution is ignored for a vector PDF,
+but parameters for a notebook that is not executed are rejected,
+because the output would then show results computed with other parameters.
 The help of an option that may be ignored says when it is used,
 e.g. "Only used with --execute.",
 where the docstring of the API function says "Only used when `execute` is `True`."
@@ -124,11 +138,11 @@ because StepUp only runs a step when its inputs exist.
 When the script is run by hand, a wrong path is reported as an error message,
 instead of a traceback or a confusing error of an external program
 that cannot open the file.
-The check applies to every input file on the command line that is a static input of the step,
-but not to a file that the script amends as an input,
+The check applies to every input file on the command line
+that the API function declares with `inp=`,
+but not to a file that the script declares itself with [`amend()`][stepup.core.api.amend],
 because such a file may not exist yet when the step starts.
-Like `check_in_step()` in [Step Info Files](#step-info-files),
-the check is not part of `parse_args()`,
+The check is not part of `parse_args()`,
 so that tests can parse the command of a step without creating its input files,
 e.g. with [`parse_command()`][stepup.core.pytest.parse_command].
 
@@ -189,6 +203,9 @@ as shown in [Command-Line Arguments](#command-line-arguments).
 
 An API function with the option `path_info` lets the step write its dependencies to a file,
 e.g. to archive them with `make_inventory()` of StepUp Data.
+The option is not required.
+It matters for a script that amends its step with dependencies that follow-up steps also need,
+because such dependencies are only found when the step runs, and are not known in `plan.py`.
 The function adds `--info=PATH` to the command and declares the file as an output of the step.
 The docstring of `path_info` starts with
 "A JSON file to which the dependencies of the step are written when the step succeeds,
@@ -216,10 +233,28 @@ def main(argv: Sequence[str] | None = None) -> None:
     ...
     if args.info is not None:
         write_step_info(args.info)
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse and check the command-line arguments of `my-prog`."""
+    ...
+    parser.add_argument(
+        "--info",
+        help="Write a step info file with the dependencies of the step, "
+        "including those found while `my-prog` runs. "
+        "Only possible in a step of StepUp.",
+    )
+    ...
 ```
 
-The check is not part of `parse_args()`,
+Like `check_input_file()`, the check is not part of `parse_args()`,
 so that tests can parse the command of a step outside a step.
+
+## Network Access
+
+A console script that downloads or uploads data honors `STEPUP_BUILD_OFFLINE`,
+which it checks with [`is_offline()`][stepup.core.api.is_offline],
+as explained in [Steps That Use the Network](api.md#steps-that-use-the-network).
 
 ## Testing the Conventions
 
@@ -233,7 +268,7 @@ The name is then spelled the same in `pyproject.toml`, in the messages of errors
 A script that cannot follow these conventions is listed in `console_script_exceptions`
 with a comment that gives the reason,
 as StepUp Core does for `stepup`, which reports the errors of its subcommands itself.
-An exception that is not needed makes the test fail,
+An entry in `console_script_exceptions` that is not needed makes the test fail,
 so that the list does not outlive its reasons.
 
 ```python
@@ -255,7 +290,3 @@ For example, [`render_jinja()`][stepup.core.api.render_jinja]
 creates a step whose command starts with `sc-render-jinja ...`,
 which the step executor runs in-process because `sc-render-jinja` is itself a `console_scripts`
 entry point.
-
-A console script that downloads or uploads data honors `STEPUP_BUILD_OFFLINE`,
-which it checks with [`is_offline()`][stepup.core.api.is_offline],
-as explained in [Steps That Use the Network](api.md#steps-that-use-the-network).

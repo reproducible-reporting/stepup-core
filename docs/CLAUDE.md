@@ -39,6 +39,12 @@ and turns that single line into `--8 < --"path"`,
 which Snippets no longer recognizes,
 so the page then shows the mangled line instead of the file, without any build error.
 
+## Code Examples
+
+A code example on a page follows every convention that the page states,
+because readers copy the example rather than the prose.
+When a page gains a rule, update its examples to follow it.
+
 ## Social Card
 
 `docs/social-card.svg` is the editable source of the link preview image
