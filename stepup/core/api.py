@@ -543,7 +543,7 @@ def step(
         or math.isinf(duration)
         or duration < 0
     ):
-        raise StepUpError(f"Invalid `duration`: {duration!r}. Must be a non-negative number.")
+        raise StepUpError(f"`duration` must be a finite non-negative number, got {duration!r}.")
 
     # Validate the environment overrides against the env dependencies and reserved names.
     if env_overrides is not None:
@@ -570,7 +570,7 @@ def step(
 
     # Validate the command
     if len(command.strip()) == 0:
-        raise StepUpError("`command` must not be empty.")
+        raise StepUpError(f"`command` must not be empty, got {command!r}.")
 
     _check_no_directories(su_inp_paths, su_workdir)
     _check_no_directories(su_out_paths, su_workdir)
@@ -586,15 +586,14 @@ def step(
     elif isinstance(resources, str):
         resources = parse_resources(resources)
     elif not isinstance(resources, dict):
-        raise StepUpError("`resources` must be a dict, a string or None.")
+        raise StepUpError(f"`resources` must be a dict, a string or None, got {resources!r}.")
     # At this stage, we do not allow non-positive quantities of resources.
     # `bool` is a subclass of `int` and is excluded explicitly, for the same reason as
     # the `duration` check above.
     for resource, quantity in resources.items():
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
             raise StepUpError(
-                f"Invalid quantity in `resources` for {resource!r}: {quantity!r}. "
-                "Must be a strictly positive integer."
+                f"`resources[{resource!r}]` must be a strictly positive integer, got {quantity!r}."
             )
 
     # Warn when a planning step is registered from a non-planning creator.
@@ -716,7 +715,7 @@ def call(
     """
     # Validate mutually exclusive flags.
     if optional and planning:
-        raise StepUpError("`optional` and `planning` are mutually exclusive")
+        raise StepUpError("`optional` and `planning` are mutually exclusive.")
 
     # Normalize the executable, keeping the affixes that mark it as a local executable.
     executable = _keep_affixes(executable, Path.normpath)
@@ -732,20 +731,20 @@ def call(
     # Validate executable path format.
     if "/" not in executable:
         raise PathError(
-            "`executable` must contain a path separator (e.g. './script.py'), "
-            f"got: {str(executable)!r}"
+            "`executable` must contain a path separator, e.g. './script.py', "
+            f"got {str(executable)!r}."
         )
 
     # Validate the executable is not absolute.
     if executable.isabs():
-        raise PathError(f"`executable` must not be an absolute path, got: {str(executable)!r}")
+        raise PathError(f"`executable` must not be an absolute path, got {str(executable)!r}.")
 
     # Validate the function name.
     # A valid Python identifier that is not a reserved keyword
     # can never contain shell metacharacters,
     # so it is safe to interpolate unquoted into the command below.
     if not (function.isidentifier() and not keyword.iskeyword(function)):
-        raise StepUpError(f"`function` must be a valid Python function name, got: {function!r}")
+        raise StepUpError(f"`function` must be a valid Python function name, got {function!r}.")
 
     # Build the forwarded kwargs dict (inp and out are included when not empty).
     forwarded = kwargs.copy()
@@ -760,7 +759,8 @@ def call(
         json_str = json.dumps(unstructured)
         if len(json_str.encode()) > 128 * 1024:
             raise StepUpError(
-                "serialized call arguments exceed 128 KiB; pass `args_file` to use a file instead"
+                "The serialized call arguments exceed 128 KiB. "
+                "Pass `args_file` to use a file instead."
             )
         command = f"{shlex.quote(executable)} {function} {shlex.quote(json_str)}"
         step_inp = [executable, *su_inp_paths]
@@ -2057,10 +2057,10 @@ def render_jinja(
         )
     path_template = args[0]
     if not isinstance(path_template, (str, os.PathLike)):
-        raise StepUpError("The template argument must be a path.")
+        raise StepUpError(f"The template argument must be a path, got {path_template!r}.")
     dest = args[-1]
     if not isinstance(dest, (str, os.PathLike)):
-        raise StepUpError("The destination argument must be a path.")
+        raise StepUpError(f"The destination argument must be a path, got {dest!r}.")
     variables = {}
     paths_variables = []
     for arg in args[1:-1]:
@@ -2069,14 +2069,17 @@ def render_jinja(
         elif isinstance(arg, (str, os.PathLike)):
             paths_variables.append(arg)
         else:
-            raise StepUpError("The variables arguments must be paths or dictionaries.")
+            raise StepUpError(f"A variables argument must be a path or a dictionary, got {arg!r}.")
 
     # Parse other arguments.
     if mode not in RENDER_JINJA_MODES:
         modes = ", ".join(repr(known) for known in RENDER_JINJA_MODES)
-        raise StepUpError(f"Unsupported `mode` {mode!r}. Must be one of {modes}")
+        raise StepUpError(f"`mode` must be one of {modes}, got {mode!r}.")
     if len(paths_variables) == 0 and len(variables) == 0:
-        raise StepUpError("At least one file with variable definitions needed.")
+        raise StepUpError(
+            "The variables arguments must include a file or a non-empty dictionary, "
+            "got only empty dictionaries."
+        )
     with subs_env_vars() as subs_env:
         su_path_template = subs_env(path_template)
         su_paths_variables = [subs_env(path) for path in paths_variables]
@@ -2404,7 +2407,7 @@ def _prepare_run_command(
     elif need_relative_exe:
         raise PathError(
             "`command` must be a relative path to a local executable, "
-            f"containing at least one slash, e.g. './plan.py'. Got: {command!r}"
+            f"containing at least one slash, e.g. './plan.py', got {command!r}."
         )
     return command, exe, env_overrides
 

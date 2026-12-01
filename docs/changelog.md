@@ -149,6 +149,9 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - Error messages write the name of an argument in backticks,
   e.g. "`optional` and `planning` are mutually exclusive",
   and some of them now quote the offending value.
+  A message about an invalid argument of an API function has the form
+  "`name` must ..., got VALUE.",
+  e.g. "`duration` must be a finite non-negative number, got -1.0."
   Update code that matches the text of these messages.
 
 ### Removed

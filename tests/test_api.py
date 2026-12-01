@@ -354,27 +354,27 @@ def test_step_env_overrides_reserved_name():
 
 
 def test_step_negative_duration():
-    with pytest.raises(ValueError, match="Invalid `duration`"):
+    with pytest.raises(ValueError, match="`duration` must be"):
         step("./script.py", duration=-1.0)
 
 
 def test_step_nan_duration():
-    with pytest.raises(ValueError, match="Invalid `duration`"):
+    with pytest.raises(ValueError, match="`duration` must be"):
         step("./script.py", duration=float("nan"))
 
 
 def test_step_inf_duration():
-    with pytest.raises(ValueError, match="Invalid `duration`"):
+    with pytest.raises(ValueError, match="`duration` must be"):
         step("./script.py", duration=float("inf"))
 
 
 def test_step_bool_duration():
-    with pytest.raises(ValueError, match="Invalid `duration`"):
+    with pytest.raises(ValueError, match="`duration` must be"):
         step("./script.py", duration=True)
 
 
 def test_step_bool_resource_quantity():
-    with pytest.raises(ValueError, match="Invalid quantity in `resources`"):
+    with pytest.raises(ValueError, match=r"`resources\['gpu'\]` must be"):
         step("./script.py", resources={"gpu": True})
 
 
@@ -426,7 +426,7 @@ def test_render_jinja_forwards_duration(captured_step_kwargs):
     [
         ((1, {"a": 1}, "out.txt"), "template argument"),
         (("doc.tex", {"a": 1}, 1), "destination argument"),
-        (("doc.tex", 1, "out.txt"), "variables arguments"),
+        (("doc.tex", 1, "out.txt"), "variables argument must be"),
     ],
 )
 def test_render_jinja_wrong_type(args, match):
