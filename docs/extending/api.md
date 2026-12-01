@@ -346,19 +346,19 @@ so that its extension can select the output format.
 `make_path_out()` is the mechanism behind the `dst` argument of [`copy()`][stepup.core.api.copy],
 and it is handy whenever an API function turns one input file into a derived output.
 
-StepUp Report, StepUp Data and StepUp Notebook share a convention for such functions,
-which is recommended for new extension packages as well.
-The destination is a parameter named `dest`,
-placed right after the input path(s) and before the keyword-only arguments.
-It defaults to `None` when the function has a sensible default output,
-as in `convert_jupyter(path_nb, dest=None)`, which writes an HTML file next to the notebook.
-It is required when there is no such default,
-for example when the default would be the input itself, as in `nup_pdf(path_pdf, dest)`,
-or when there is no single input to derive the output from, as in `cat_pdf(paths_pdf, dest)`.
-The docstring of `dest` states which forms are accepted
-and which extensions the output may have.
-`copy()` is the exception that names its destination `dst`,
-because it pairs with `src`, as in `cp` and `shutil.copy()`.
+For StepUp extensions, it is recommended to name the destination parameter `dest`,
+as `make_path_out()` does,
+and to place it right after the positional input path(s) and before the keyword-only arguments.
+Additional input paths may be passed as keyword-only arguments.
+Give `dest` the default `None` when the function can derive a sensible output path from its input.
+For example, `convert_svg(path_svg, dest=None)` can write a PNG file next to the SVG file.
+Make `dest` required when there is no such default,
+for example when the derived path would be the input itself,
+or when there is no single input to derive it from.
+Describe in the docstring which destinations `dest` accepts
+and which file extensions the output may have.
+StepUp Core's `copy()` names its destination `dst` instead,
+because it pairs with `src`, as in `shutil.copy()`.
 
 ### Director-Relative Translation
 
