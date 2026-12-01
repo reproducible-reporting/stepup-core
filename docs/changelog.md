@@ -65,6 +65,13 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   so a test of an example no longer passes it.
 - The error of `make_path_out()` for an output path with an unsupported extension
   lists all allowed extensions, marking `ext` as the default, instead of only `ext`.
+- The last positional argument of `sc-render-jinja` is an output destination, `dest`,
+  with the same meaning as in [`render_jinja()`][stepup.core.api.render_jinja]:
+  a directory (with a trailing slash) or a file.
+  An output file is given as before.
+  `sc-render-jinja` stops with an error when the destination is an existing directory
+  without a trailing slash, or when the output file would be the template itself,
+  which it used to overwrite.
 
 ### Removed
 

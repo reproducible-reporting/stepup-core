@@ -16,8 +16,9 @@ import jinja2
 
 from .api import amend, loadns
 from .constants import RENDER_JINJA_MODES
+from .exceptions import PathError
 from .extapi import get_local_import_paths
-from .path import Path, StrPath, coerce_str
+from .path import Path, StrPath, coerce_str, make_path_out, to_slash
 
 __all__ = ("main", "render_jinja_file", "render_jinja_str")
 
@@ -32,20 +33,26 @@ def main(argv: Sequence[str] | None = None) -> None:
     amend(inp=get_local_import_paths())
     if args.json is not None:
         variables.update(json.loads(args.json))
-    result = render_jinja_file(args.path_in, variables, latex=latex)
+    result = render_jinja_file(args.template, variables, latex=latex)
     with open(args.path_out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(result)
     # A rendered script must remain executable, so the template's mode is copied over.
-    args.path_out.chmod(args.path_in.stat().st_mode)
+    args.path_out.chmod(args.template.stat().st_mode)
 
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Parse the command line arguments of the `sc-render-jinja` console script."""
+    """Parse the command line arguments of the `sc-render-jinja` console script.
+
+    Returns
+    -------
+    args
+        The arguments, with the output file derived from `dest` in `path_out`.
+    """
     parser = argparse.ArgumentParser(
         prog="sc-render-jinja",
         description="Render a file with Jinja2.",
     )
-    parser.add_argument("path_in", type=Path, help="The input file")
+    parser.add_argument("template", type=Path, help="The template file.")
     parser.add_argument(
         "paths_variables",
         nargs="*",
@@ -56,18 +63,59 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "Python files have the advantage of supporting more types and logic. "
         "path.Path instances are interpreted as relative to the parent of the variable file.",
     )
-    parser.add_argument("path_out", type=Path, help="The output file")
+    parser.add_argument(
+        "dest",
+        type=to_slash,
+        help="Output destination: a directory (with a trailing slash) or a file. "
+        "In a directory, the output file has the name of the template.",
+    )
     parser.add_argument(
         "--mode",
         choices=RENDER_JINJA_MODES,
-        help="The delimiter style to use",
+        help="The delimiter style to use.",
         default="auto",
     )
     parser.add_argument(
         "--json",
-        help="Variables are given as a JSON string (overrules the variables defined in files)",
+        help="Variables are given as a JSON string (overrules the variables defined in files).",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    try:
+        args.path_out = _resolve_dest(args.template, args.dest)
+    except (PathError, ValueError) as exc:
+        parser.error(str(exc))
+    return args
+
+
+def _resolve_dest(path_template: Path, dest: str) -> Path:
+    """Derive the output file from the destination given on the command line.
+
+    Parameters
+    ----------
+    path_template
+        The template file.
+    dest
+        A directory with a trailing slash or a file,
+        as the destination of [`render_jinja()`][stepup.core.api.render_jinja].
+
+    Returns
+    -------
+    path_out
+        The output file to write.
+
+    Raises
+    ------
+    PathError
+        When the output file is the template itself.
+    ValueError
+        When `dest` is an existing directory without a trailing slash.
+    """
+    # The trailing slash is required, as in the API,
+    # so that the meaning of `dest` does not depend on what exists on disk.
+    if not dest.endswith("/") and Path(dest).is_dir():
+        suggestion = make_path_out(path_template, f"{dest}/", None)
+        raise ValueError(f"{dest} is a directory. Use {dest}/ to write {suggestion}")
+    return make_path_out(path_template, dest, None)
 
 
 def _resolve_latex(mode: str, path_out: StrPath) -> bool:

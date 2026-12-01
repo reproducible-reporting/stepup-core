@@ -6,7 +6,7 @@ import jinja2
 import pytest
 
 from stepup.core.path import Path
-from stepup.core.render_jinja import _resolve_latex, render_jinja_file, render_jinja_str
+from stepup.core.render_jinja import _resolve_latex, main, render_jinja_file, render_jinja_str
 
 
 def test_plain_delimiters():
@@ -72,3 +72,45 @@ def test_render_file_name_shows_up_in_traceback(path_tmp: Path):
 )
 def test_resolve_latex(mode: str, path_out: str, latex: bool):
     assert _resolve_latex(mode, path_out) is latex
+
+
+@pytest.fixture
+def template_dir(path_tmp: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Change to a directory with a template and a file with its variables."""
+    monkeypatch.chdir(path_tmp)
+    Path("template.txt").write_text("Hello {{ name }}!\n", encoding="utf-8")
+    Path("report.tex").write_text("Hello << name >>!\n", encoding="utf-8")
+    Path("variables.json").write_text('{"name": "Alice"}', encoding="utf-8")
+    Path("out").mkdir()
+    return path_tmp
+
+
+def test_main_dest_file(template_dir: Path):
+    main(["template.txt", "variables.json", "out/hello.txt"])
+    assert Path("out/hello.txt").read_text(encoding="utf-8") == "Hello Alice!\n"
+
+
+def test_main_dest_directory(template_dir: Path):
+    main(["template.txt", "variables.json", "out/"])
+    assert Path("out/template.txt").read_text(encoding="utf-8") == "Hello Alice!\n"
+
+
+def test_main_dest_directory_auto_mode(template_dir: Path):
+    # The delimiters follow the suffix of the output file derived from the directory.
+    main(["report.tex", "variables.json", "out/"])
+    assert Path("out/report.tex").read_text(encoding="utf-8") == "Hello Alice!\n"
+
+
+def test_main_dest_existing_directory_without_slash(
+    template_dir: Path, capsys: pytest.CaptureFixture
+):
+    with pytest.raises(SystemExit):
+        main(["template.txt", "variables.json", "out"])
+    assert "out is a directory. Use out/ to write out/template.txt" in capsys.readouterr().err
+
+
+def test_main_dest_equals_template(template_dir: Path, capsys: pytest.CaptureFixture):
+    with pytest.raises(SystemExit):
+        main(["template.txt", "variables.json", "./"])
+    assert "cannot equal the input path" in capsys.readouterr().err
+    assert Path("template.txt").read_text(encoding="utf-8") == "Hello {{ name }}!\n"
