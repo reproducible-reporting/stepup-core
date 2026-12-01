@@ -7,6 +7,7 @@ import asyncio
 import difflib
 import fnmatch
 import functools
+import importlib.metadata
 import importlib.resources
 import importlib.util
 import os
@@ -16,14 +17,16 @@ import shutil
 import signal
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TextIO
 
 import attrs
 import pytest
 
 from .cli.director_log import scan_director_log
+from .cli.env_vars_loader import core_env_vars
 from .constants import DIRECTOR_LOG, STEPUP_DIR
+from .env_vars import EnvVarRegistry
 from .path import Path
 from .platform.oscompat import (
     af_unix_available,
@@ -52,6 +55,7 @@ __all__ = (
     "OUTPUT_RULES",
     "REPORTER_OUTPUT",
     "ConventionTests",
+    "EnvVarTests",
     "OutputRule",
     "mask_reporter_output",
     "normalize_reporter_output",
@@ -59,6 +63,7 @@ __all__ = (
     "remove_hashes",
     "run_example",
     "run_plan",
+    "run_stepup_config",
 )
 
 
@@ -1028,4 +1033,219 @@ class ConventionTests:
             f"{self._rel(module_path)} uses {sorted(found)}: "
             "import Path from stepup.core.path, write '/' as the separator "
             "and use the methods of Path instead of os.path"
+        )
+
+
+_HOME_ENV_VARS = ("HOME", "USERPROFILE")
+"""The variables that locate the home directory, and with it `~/.config/stepup.toml`.
+
+`USERPROFILE` is the one that counts on Windows, where `os.path.expanduser` ignores `HOME`.
+"""
+
+
+def run_stepup_config(
+    workdir: Path, env: Mapping[str, str] | None = None
+) -> subprocess.CompletedProcess:
+    """Run `stepup config` in an environment with no other StepUp variables than those given.
+
+    All `STEPUP_*` variables of the test process are left out,
+    and both the home directory and `STEPUP_ROOT` are set to `workdir`,
+    so that neither the variables nor the config files of the developer reach the output.
+    The system-wide `/etc/stepup.toml` is the one config file that cannot be hidden this way.
+
+    Parameters
+    ----------
+    workdir
+        The directory in which `stepup config` runs, usually a temporary directory.
+    env
+        The variables to set, e.g. those of the package under test.
+
+    Returns
+    -------
+    completed
+        The finished process, whose output is captured as text.
+        A non-zero return code, with which `stepup config` reports a problem, does not raise.
+    """
+    full_env = {name: value for name, value in os.environ.items() if not name.startswith("STEPUP_")}
+    full_env.update(dict.fromkeys(_HOME_ENV_VARS, str(workdir)))
+    full_env["STEPUP_ROOT"] = str(workdir)
+    if env is not None:
+        full_env.update(env)
+    return subprocess.run(
+        [sys.executable, "-m", "stepup.core", "config"],
+        cwd=workdir,
+        env=full_env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+_ENV_VARS_GROUP = "stepup.env_vars"
+"""The entry point group in which a package registers its environment variables."""
+
+_ENV_VAR_NAME = re.compile(r"STEPUP_[A-Z0-9_]*[A-Z0-9]")
+"""The form of a string literal that is the name of a StepUp variable.
+
+The name cannot end with an underscore,
+so that the constant part of an f-string, as in `f"STEPUP_SPAM_{kind}_ARGS"`,
+is not taken for a name.
+"""
+
+
+class EnvVarTests:
+    """Tests for the environment variables that a StepUp extension package registers.
+
+    Subclass this in a test module, under a name that pytest collects,
+    and name the package and the title of its registry:
+
+    ```python
+    from stepup.core.pytest import EnvVarTests
+
+
+    class TestEnvVars(EnvVarTests):
+        package = "stepup.spam"
+        title = "StepUp Spam"
+    ```
+
+    The registry is loaded through the `stepup.env_vars` entry point of the package,
+    as `stepup config` does,
+    so a missing or misspelled entry point in `pyproject.toml` fails the tests.
+    The name of the entry point is the last part of `package`,
+    e.g. `spam` for `stepup.spam`, which claims all variables starting with `STEPUP_SPAM_`.
+
+    The variables that the package uses are found in its source code,
+    as the string literals in the form of a StepUp variable name.
+    The module that the entry point names is left out,
+    because it is where the registry itself is defined.
+    The `conftest.py` of the test suite loads this module as a plugin,
+    as explained in `ConventionTests`.
+    """
+
+    package: str | None = None
+    """The dotted name of the package, whose modules and subpackages are scanned."""
+
+    title: str | None = None
+    """The expected package name in the registry, e.g. `StepUp Spam`."""
+
+    secret_names: frozenset[str] = frozenset()
+    """The variables that must be registered as secret, while all others must not."""
+
+    dynamic_names: frozenset[str] = frozenset()
+    """The registered variables whose names the package builds at run time.
+
+    The scan of the source code cannot find these, e.g. `f"STEPUP_SPAM_{kind}_ARGS"`.
+    """
+
+    def _require(self, attr: str) -> str:
+        """Return the value of a class attribute that a subclass must define."""
+        value = getattr(self, attr)
+        if value is None:
+            raise ValueError(f"{type(self).__name__} does not define {attr}.")
+        return value
+
+    @property
+    def entry_point_name(self) -> str:
+        """The name of the entry point of the package, which is the last part of `package`."""
+        return self._require("package").rpartition(".")[2]
+
+    @property
+    def prefix(self) -> str:
+        """The prefix of the names of all variables of the package, e.g. `STEPUP_SPAM_`."""
+        return f"STEPUP_{self.entry_point_name.upper()}_"
+
+    @property
+    def entry_point(self) -> importlib.metadata.EntryPoint:
+        """The entry point in the `stepup.env_vars` group that belongs to the package."""
+        package = self._require("package")
+        name = self.entry_point_name
+        found = [
+            ep for ep in importlib.metadata.entry_points(group=_ENV_VARS_GROUP) if ep.name == name
+        ]
+        assert len(found) == 1, (
+            f"Expected one entry point {name!r} in the group {_ENV_VARS_GROUP!r}, "
+            f"found {len(found)}. "
+            f'Is it listed under [project.entry-points."{_ENV_VARS_GROUP}"] in pyproject.toml, '
+            "and is the package installed?"
+        )
+        (ep,) = found
+        assert ep.module == package or ep.module.startswith(f"{package}."), (
+            f"The entry point {name!r} points to {ep.value}, which is outside {package}"
+        )
+        return ep
+
+    @property
+    def registry(self) -> EnvVarRegistry:
+        """The registry that the entry point of the package returns."""
+        ep = self.entry_point
+        registry = ep.load()()
+        assert isinstance(registry, EnvVarRegistry), (
+            f"The entry point {ep.name!r} returned {type(registry).__name__}, not EnvVarRegistry"
+        )
+        return registry
+
+    def _find_names(self) -> dict[str, list[str]]:
+        """Find the variable names in the source code of the package.
+
+        Returns
+        -------
+        found
+            For each name, the modules in which it appears,
+            as file paths relative to the package directory.
+        """
+        package = self._require("package")
+        package_dir = _find_package_dir(package)
+        skip = Path(importlib.util.find_spec(self.entry_point.module).origin)
+        found = {}
+        for path in _find_module_paths(package):
+            if path.samefile(skip):
+                continue
+            for node in ast.walk(_parse(path)):
+                if (
+                    isinstance(node, ast.Constant)
+                    and isinstance(node.value, str)
+                    and _ENV_VAR_NAME.fullmatch(node.value)
+                ):
+                    found.setdefault(node.value, []).append(str(path.relpath(package_dir)))
+        return found
+
+    def test_env_vars_are_registered(self):
+        """Every variable that the package uses is registered, and vice versa.
+
+        A variable that is used but not registered by the package or by StepUp Core
+        would be listed by `stepup config` as being without effect.
+        """
+        found = self._find_names()
+        for name in self.dynamic_names:
+            found.setdefault(name, []).append("dynamic_names")
+        registered = set(self.registry.env_vars)
+        known = registered | set(core_env_vars().env_vars)
+        unregistered = {name: paths for name, paths in found.items() if name not in known}
+        assert not unregistered, (
+            f"Used but not registered by the entry point {self.entry_point_name!r}: "
+            + "; ".join(
+                f"{name} in {', '.join(sorted(set(paths)))}"
+                for name, paths in sorted(unregistered.items())
+            )
+        )
+        unused = registered - set(found)
+        assert not unused, (
+            f"Registered but not found in the source code of {self.package}: {sorted(unused)}. "
+            "List the names that are built at run time in dynamic_names."
+        )
+
+    def test_registry(self):
+        """The registry has the expected title, prefix and secrets, and no overridden variable."""
+        registry = self.registry
+        assert registry.package == self._require("title")
+        misnamed = sorted(name for name in registry.env_vars if not name.startswith(self.prefix))
+        assert not misnamed, f"Not prefixed with {self.prefix}: {misnamed}"
+        overridden = sorted(name for name, info in registry.env_vars.items() if info.overridden)
+        assert not overridden, f"Registered as overridden by StepUp: {overridden}"
+        secret = {name for name, info in registry.env_vars.items() if info.secret}
+        assert secret == self.secret_names, (
+            "The secret variables differ from secret_names: "
+            f"{sorted(secret - self.secret_names)} are secret but not listed, "
+            f"{sorted(self.secret_names - secret)} are listed but not secret"
         )

@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 """Unit tests for the helpers in `stepup.core.pytest`."""
 
+import importlib.metadata
 import re
+import sys
 
 import pytest
 
+import stepup.core.pytest
 from stepup.core.enums import ReturnCode
 from stepup.core.path import Path
 from stepup.core.pytest import (
@@ -13,12 +16,14 @@ from stepup.core.pytest import (
     EXAMPLE_RC_COPY,
     STDERR_BEGIN,
     STDERR_END,
+    EnvVarTests,
     OutputRule,
     finalize_output,
     install_example_rc,
     mask_file_modes,
     normalize_reporter_output,
     remove_digests,
+    run_stepup_config,
     select_output_rule,
     slash_traceback_files,
 )
@@ -252,3 +257,168 @@ def test_install_example_rc(path_tmp: Path):
 def test_install_example_rc_without_examples(path_tmp: Path):
     install_example_rc(path_tmp)
     assert list(path_tmp.iterdir()) == []
+
+
+def test_run_stepup_config(monkeypatch, path_tmp: Path):
+    """Only the given variables and the config file in the replaced home directory are seen."""
+    monkeypatch.setenv("STEPUP_SHELL", "leaked")
+    (path_tmp / ".config").mkdir()
+    (path_tmp / ".config/stepup.toml").write_text("[build]\njobs = 3\n", encoding="utf-8")
+    cp = run_stepup_config(path_tmp, {"STEPUP_MAX_OUTPUT_SIZE": "1000"})
+    assert cp.returncode == 0, cp.stdout + cp.stderr
+    assert "#   FOUND:   ~/.config/stepup.toml\n" in cp.stdout
+    assert '#   STEPUP_MAX_OUTPUT_SIZE = "1000"\n' in cp.stdout
+    assert "leaked" not in cp.stdout
+
+
+FAKE_PACKAGE = "fake_env_pkg"
+
+FAKE_ENV_VARS = """\
+from stepup.core.env_vars import EnvVarInfo, EnvVarRegistry
+
+
+def env_vars():
+    return EnvVarRegistry(
+        "Fake Package",
+        {
+            "STEPUP_FAKE_ENV_PKG_MODE": EnvVarInfo(secret=False),
+            "STEPUP_FAKE_ENV_PKG_TOKEN": EnvVarInfo(secret=True),
+            "STEPUP_FAKE_ENV_PKG_PDF_ARGS": EnvVarInfo(secret=False),
+        },
+    )
+"""
+
+FAKE_MODULE = """\
+import os
+
+MODE = os.getenv("STEPUP_FAKE_ENV_PKG_MODE")
+TOKEN = os.getenv("STEPUP_FAKE_ENV_PKG_TOKEN")
+ROOT = os.getenv("STEPUP_ROOT")
+
+
+def args(ext):
+    return os.getenv(f"STEPUP_FAKE_ENV_PKG_{ext.upper()}_ARGS")
+"""
+
+
+class FakeEnvVarTests(EnvVarTests):
+    package = FAKE_PACKAGE
+    title = "Fake Package"
+    secret_names = frozenset({"STEPUP_FAKE_ENV_PKG_TOKEN"})
+    dynamic_names = frozenset({"STEPUP_FAKE_ENV_PKG_PDF_ARGS"})
+
+
+@pytest.fixture
+def fake_package(monkeypatch, path_tmp: Path):
+    """Write the source of a package whose variables are tested, with its entry point.
+
+    The returned function takes the source of `env_vars.py` and `mod.py`.
+    """
+
+    def write(env_vars: str = FAKE_ENV_VARS, mod: str = FAKE_MODULE) -> None:
+        path_package = path_tmp / FAKE_PACKAGE
+        path_package.mkdir()
+        (path_package / "__init__.py").write_text("", encoding="utf-8")
+        (path_package / "env_vars.py").write_text(env_vars, encoding="utf-8")
+        (path_package / "sub").mkdir()
+        (path_package / "sub/__init__.py").write_text("", encoding="utf-8")
+        (path_package / "sub/mod.py").write_text(mod, encoding="utf-8")
+
+    real = importlib.metadata.entry_points
+
+    def entry_points(*, group: str) -> list[importlib.metadata.EntryPoint]:
+        result = list(real(group=group))
+        if group == "stepup.env_vars":
+            value = f"{FAKE_PACKAGE}.env_vars:env_vars"
+            result.append(importlib.metadata.EntryPoint(FAKE_PACKAGE, value, group))
+        return result
+
+    monkeypatch.setattr(importlib.metadata, "entry_points", entry_points)
+    monkeypatch.syspath_prepend(path_tmp)
+    yield write
+    for name in list(sys.modules):
+        if name == FAKE_PACKAGE or name.startswith(f"{FAKE_PACKAGE}."):
+            del sys.modules[name]
+    stepup.core.pytest._find_package_dir.cache_clear()
+    stepup.core.pytest._find_module_paths.cache_clear()
+
+
+def test_env_var_tests_pass(fake_package):
+    fake_package()
+    tests = FakeEnvVarTests()
+    assert tests.prefix == "STEPUP_FAKE_ENV_PKG_"
+    tests.test_env_vars_are_registered()
+    tests.test_registry()
+
+
+def test_env_var_tests_unregistered(fake_package):
+    fake_package(mod=FAKE_MODULE + 'SPAM = os.getenv("STEPUP_FAKE_ENV_PKG_SPAM")\n')
+    with pytest.raises(AssertionError, match=r"STEPUP_FAKE_ENV_PKG_SPAM in sub/mod\.py"):
+        FakeEnvVarTests().test_env_vars_are_registered()
+
+
+def test_env_var_tests_unused(fake_package):
+    fake_package()
+
+    class Tests(FakeEnvVarTests):
+        dynamic_names = frozenset()
+
+    with pytest.raises(AssertionError, match=r"not found .*'STEPUP_FAKE_ENV_PKG_PDF_ARGS'"):
+        Tests().test_env_vars_are_registered()
+
+
+def test_env_var_tests_dynamic_unregistered(fake_package):
+    fake_package()
+
+    class Tests(FakeEnvVarTests):
+        dynamic_names = frozenset({"STEPUP_FAKE_ENV_PKG_PDF_ARGS", "STEPUP_FAKE_ENV_PKG_PNG_ARGS"})
+
+    with pytest.raises(AssertionError, match="STEPUP_FAKE_ENV_PKG_PNG_ARGS in dynamic_names"):
+        Tests().test_env_vars_are_registered()
+
+
+def test_env_var_tests_secret(fake_package):
+    fake_package()
+
+    class Tests(FakeEnvVarTests):
+        secret_names = frozenset()
+
+    with pytest.raises(AssertionError, match=r"\['STEPUP_FAKE_ENV_PKG_TOKEN'\] are secret"):
+        Tests().test_registry()
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ('"Fake Package"', '"Other Package"', "Other Package"),
+        ("STEPUP_FAKE_ENV_PKG_MODE", "STEPUP_FAKE_MODE", r"Not prefixed .*'STEPUP_FAKE_MODE'"),
+        (
+            'PDF_ARGS": EnvVarInfo(secret=False)',
+            'PDF_ARGS": EnvVarInfo(secret=False, overridden=True)',
+            r"overridden by StepUp: \['STEPUP_FAKE_ENV_PKG_PDF_ARGS'\]",
+        ),
+    ],
+    ids=["title", "prefix", "overridden"],
+)
+def test_env_var_tests_registry(fake_package, old, new, message):
+    assert old in FAKE_ENV_VARS
+    fake_package(env_vars=FAKE_ENV_VARS.replace(old, new))
+    with pytest.raises(AssertionError, match=message):
+        FakeEnvVarTests().test_registry()
+
+
+@pytest.mark.parametrize(
+    ("package", "message"),
+    [
+        ("fake_env_missing", "Expected one entry point 'fake_env_missing'"),
+        ("other.core", "points to stepup.core.cli.env_vars_loader:core_env_vars, which is outside"),
+    ],
+    ids=["missing", "outside"],
+)
+def test_env_var_tests_entry_point(package, message):
+    class Tests(FakeEnvVarTests):
+        pass
+
+    Tests.package = package
+    with pytest.raises(AssertionError, match=message):
+        Tests().test_registry()

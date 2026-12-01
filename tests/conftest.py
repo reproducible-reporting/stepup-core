@@ -162,7 +162,9 @@ def clean_env(monkeypatch, path_tmp):
     for name in list(os.environ):
         if name.startswith("STEPUP_"):
             monkeypatch.delenv(name)
+    # `os.path.expanduser` takes the home directory from `USERPROFILE` on Windows.
     monkeypatch.setenv("HOME", path_tmp)
+    monkeypatch.setenv("USERPROFILE", path_tmp)
 
 
 @pytest_asyncio.fixture

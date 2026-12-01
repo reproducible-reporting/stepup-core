@@ -31,6 +31,11 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   so an extension no longer needs a copy of its own.
   The pytest plugin writes a copy to `tests/examples/example.rc` when that directory exists,
   for running `main.sh` by hand, which should be listed in `.gitignore`.
+- `EnvVarTests` in `stepup.core.pytest` checks the registry of the environment variables
+  of an extension package, loaded through its `stepup.env_vars` entry point,
+  against the variable names in the source code of the package.
+  `run_stepup_config()` runs `stepup config` without the variables and the config file
+  of the developer, to test how it shows the variables of a package.
 - `symlinks_available()`, `fifo_available()` and `usr_bin_env_available()`
   in `stepup.core.platform.oscompat`.
 

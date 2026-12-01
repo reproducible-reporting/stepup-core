@@ -2,6 +2,7 @@
 description: >-
   Test a StepUp extension package with the utilities of stepup.core.pytest,
   which run integration examples, check the coding conventions of StepUp packages
+  and the registry of their environment variables,
   and skip the tests that need a capability the platform lacks.
 ---
 
@@ -67,6 +68,62 @@ holds test utilities that extension packages can reuse:
     ```python
     pytest_plugins = ("stepup.core.pytest",)
     ```
+
+- [`EnvVarTests`][stepup.core.pytest.EnvVarTests]
+  checks the [environment variables](env_vars.md) that a package registers,
+  see [below](#environment-variables).
+
+## Environment Variables
+
+[`EnvVarTests`][stepup.core.pytest.EnvVarTests] checks the registry of
+the [environment variables](env_vars.md) of a package.
+It loads the registry through the `stepup.env_vars` entry point,
+as `stepup config` does,
+so the tests also fail when the entry point is missing from `pyproject.toml`.
+The name of the entry point is the last part of the package name,
+e.g. `spam` for `stepup.spam`.
+Subclass it in a test module and name the package to be tested
+and the package name of its registry:
+
+```python
+from stepup.core.pytest import EnvVarTests
+
+
+class TestEnvVars(EnvVarTests):
+    package = "stepup.spam"
+    title = "StepUp Spam"
+    secret_names = frozenset({"STEPUP_SPAM_TOKEN"})
+    dynamic_names = frozenset({"STEPUP_SPAM_PDF_ARGS", "STEPUP_SPAM_PNG_ARGS"})
+```
+
+The tests find the variables that the package uses in its source code,
+as the string literals that have the form of a variable name,
+leaving out the module in which the registry is defined.
+They check that every variable the package uses is registered by the package or by StepUp Core,
+and that every registered variable is used,
+so that `stepup config` lists no variable as being without effect by mistake.
+A name that the package builds at run time,
+e.g. with `f"STEPUP_SPAM_{ext}_ARGS"`, cannot be found this way,
+so it is listed in `dynamic_names`.
+The tests also check the package name of the registry, the prefix of every variable,
+that no variable is registered as overridden by StepUp,
+and that the secret variables are exactly those listed in `secret_names`,
+which is empty by default.
+
+[`run_stepup_config()`][stepup.core.pytest.run_stepup_config]
+runs `stepup config` with the given variables,
+in an environment without the other `STEPUP_*` variables and the config file of the developer,
+so that a test can check how the output shows the variables of the package:
+
+```python
+from stepup.core.pytest import run_stepup_config
+
+
+def test_stepup_config(tmp_path):
+    cp = run_stepup_config(tmp_path, {"STEPUP_SPAM_MODE": "fast"})
+    assert cp.returncode == 0, cp.stdout + cp.stderr
+    assert '#   STEPUP_SPAM_MODE = "fast"\n' in cp.stdout
+```
 
 ## The Shell Boilerplate of the Examples
 
