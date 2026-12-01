@@ -113,14 +113,14 @@ def test_main_dest_existing_directory_without_slash(
 ):
     with pytest.raises(SystemExit):
         main(["template.txt", "variables.json", "out"])
-    message = "The destination 'out' is a directory. Use 'out/' to write 'out/template.txt'."
+    message = "`dest` must end with / for a directory, got out. Use out/ to write out/template.txt."
     assert message in capsys.readouterr().err
 
 
 def test_main_dest_equals_template(template_dir: Path, capsys: pytest.CaptureFixture):
     with pytest.raises(SystemExit):
         main(["template.txt", "variables.json", "./"])
-    assert "cannot equal the input path" in capsys.readouterr().err
+    assert "other than the input path template.txt" in capsys.readouterr().err
     assert Path("template.txt").read_text(encoding="utf-8") == "Hello {{ name }}!\n"
 
 

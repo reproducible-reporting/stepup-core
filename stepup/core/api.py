@@ -1655,7 +1655,7 @@ def copy(
     with subs_env_vars() as subs_env:
         su_src = subs_env(src)
         su_dst = subs_env(dst)
-    su_dst = make_path_out(su_src, su_dst, None)
+    su_dst = make_path_out(su_src, su_dst, None, name="dst")
     return step(
         f"cp -p {shq(su_src)} {shq(su_dst)}",
         inp=su_src,

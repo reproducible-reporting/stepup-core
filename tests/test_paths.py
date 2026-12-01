@@ -438,7 +438,7 @@ def test_make_path_out():
     assert make_path_out("sub/foo.svg", "dst/", ".pdf") == "dst/foo.pdf"
     assert make_path_out("sub/foo.svg", "dst/", None) == "dst/foo.svg"
     assert make_path_out("sub/foo.svg", "bar.pdf", ".pdf") == "bar.pdf"
-    message = "The output path 'bar.txt' has the wrong extension. It must be '.pdf'."
+    message = "`dest` must have the extension `.pdf`, got bar.txt."
     with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
         make_path_out("foo.svg", "bar.txt", ".pdf")
     with pytest.raises(ValueError):
@@ -458,10 +458,7 @@ def test_make_path_out_other_exts():
 
 def test_make_path_out_other_exts_message():
     other_exts = (ext for ext in [".png", ".pdf", ".svg", ".png"])
-    message = (
-        "The output path 'sub/bar.jpg' has the wrong extension. "
-        "It must be '.pdf' (default) or one of '.png', '.svg'."
-    )
+    message = "`dest` must have the extension `.pdf` (default), `.png` or `.svg`, got sub/bar.jpg."
     with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
         make_path_out("foo.svg", "sub/bar.jpg", ".pdf", other_exts)
 
@@ -471,7 +468,10 @@ def test_make_path_out_case():
     assert make_path_out("foo.svg", "bar.PDF", ".pdf") == "bar.PDF"
     assert make_path_out("foo.svg", "bar.Png", ".pdf", [".png"]) == "bar.Png"
     assert make_path_out("foo.SVG", None, ".pdf") == "foo.pdf"
-    message = "The output path 'foo.pdf' cannot equal the input path 'foo.PDF', ignoring case."
+    message = (
+        "`dest` must give an output path other than the input path foo.PDF, "
+        "ignoring case, got foo.pdf."
+    )
     with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
         make_path_out("foo.PDF", None, ".pdf")
     with pytest.raises(ValueError):
@@ -488,12 +488,27 @@ def test_make_path_out_reject_existing_dir(path_tmp: Path, monkeypatch: pytest.M
     assert make_path_out("foo.svg", "out/", ".pdf", reject_existing_dir=True) == "out/foo.pdf"
     assert make_path_out("foo.svg", "bar.pdf", ".pdf", reject_existing_dir=True) == "bar.pdf"
     assert make_path_out("foo.svg", None, ".pdf", reject_existing_dir=True) == "foo.pdf"
-    message = "The destination 'out' is a directory. Use 'out/' to write 'out/foo.pdf'."
+    message = "`dest` must end with / for a directory, got out. Use out/ to write out/foo.pdf."
     with pytest.raises(PathError, match=f"^{re.escape(message)}$"):
         make_path_out("foo.svg", "out", ".pdf", reject_existing_dir=True)
     # The suggestion is checked as well, so it never names the input itself.
-    with pytest.raises(PathError, match="cannot equal the input path"):
+    with pytest.raises(PathError, match="other than the input path"):
         make_path_out("foo.svg", ".", None, reject_existing_dir=True)
+
+
+def test_make_path_out_name(path_tmp: Path, monkeypatch: pytest.MonkeyPatch):
+    """All messages name the argument given by `name`."""
+    monkeypatch.chdir(path_tmp)
+    Path("out").mkdir()
+    with pytest.raises(PathError, match=r"^`dst` must have the extension"):
+        make_path_out("foo.svg", "bar.txt", ".pdf", name="dst")
+    with pytest.raises(PathError, match=r"^`dst` must give an output path other than"):
+        make_path_out("foo.svg", "foo.svg", None, name="dst")
+    with pytest.raises(PathError, match=r"^`dst` must end with / for a directory"):
+        make_path_out("foo.svg", "out", None, reject_existing_dir=True, name="dst")
+    # The suggestion is checked with the same name.
+    with pytest.raises(PathError, match=r"^`dst` must give an output path other than"):
+        make_path_out("foo.svg", ".", None, reject_existing_dir=True, name="dst")
 
 
 @pytest.mark.parametrize(

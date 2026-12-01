@@ -312,6 +312,12 @@ def test_dumpns_unsupported_not_amended(amend_sub):
     assert amend_sub.calls == []
 
 
+def test_copy_to_itself():
+    message = r"^`dst` must give an output path other than .* got \./a\.txt\.$"
+    with pytest.raises(PathError, match=message):
+        copy("a.txt", "./a.txt")
+
+
 @pytest.mark.parametrize(
     ("command", "exe"),
     [

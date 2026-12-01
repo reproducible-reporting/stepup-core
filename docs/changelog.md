@@ -129,6 +129,12 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   so a test of an example no longer passes it.
 - The error of `make_path_out()` for an output path with an unsupported extension
   lists all allowed extensions, marking `ext` as the default, instead of only `ext`.
+- The errors of `make_path_out()` name the argument of the destination,
+  given by its new keyword-only argument `name`, which defaults to `dest`,
+  and are phrased like those of `check_extension()`,
+  e.g. "`dest` must have the extension `.pdf`, got out.txt."
+  The errors of `copy()` name `dst`.
+  Update code that matches the text of these messages.
 - StepUp Core recognizes the extension of a file in any case, e.g. `vars.JSON` as a JSON file.
   This holds for `loadns()`, `dumpns()`, the mode `auto` of `render_jinja()`,
   a step whose program is a Python script, e.g. `./script.PY`,

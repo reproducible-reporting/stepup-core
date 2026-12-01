@@ -409,11 +409,22 @@ def check_extension(path: StrPath, extensions: str | Iterable[str], name: str) -
     extension = lower_extension(path)
     if extension in extensions:
         return extension
-    expected = ", ".join(f"`{e}`" for e in extensions[:-1])
-    if expected != "":
-        expected += " or "
-    expected += f"`{extensions[-1]}`"
-    raise PathError(f"`{name}` must have the extension {expected}, got {path}.")
+    raise PathError(
+        f"`{name}` must have the extension {_format_extensions(extensions)}, got {path}."
+    )
+
+
+def _format_extensions(extensions: list[str], default: bool = False) -> str:
+    """Format extensions for an error message, each in backticks, joined by commas and "or".
+
+    When `default` is `True`, the first extension is marked as the default.
+    """
+    items = [f"`{extension}`" for extension in extensions]
+    if default and len(items) > 1:
+        items[0] += " (default)"
+    if len(items) == 1:
+        return items[0]
+    return f"{', '.join(items[:-1])} or {items[-1]}"
 
 
 def make_path_out(
@@ -423,6 +434,7 @@ def make_path_out(
     other_exts: Iterable[str] = (),
     *,
     reject_existing_dir: bool = False,
+    name: str = "dest",
 ) -> Path:
     """Construct an output path given the input path, a destination and the expected extension.
 
@@ -449,6 +461,8 @@ def make_path_out(
         This reads the file system,
         so use it only when the output path is derived while the step runs,
         not while the plan is made.
+    name
+        The name of the argument that holds `dest`, for the error messages.
 
     Returns
     -------
@@ -471,9 +485,10 @@ def make_path_out(
         # The trailing slash stays required,
         # so that the meaning of `dest` does not depend on what exists on disk.
         if reject_existing_dir and not dest.endswith("/") and Path(dest).is_dir():
-            suggestion = make_path_out(path_in, f"{dest}/", ext, other_exts)
+            suggestion = make_path_out(path_in, f"{dest}/", ext, other_exts, name=name)
             raise PathError(
-                f"The destination '{dest}' is a directory. Use '{dest}/' to write '{suggestion}'."
+                f"`{name}` must end with / for a directory, got {dest}. "
+                f"Use {dest}/ to write {suggestion}."
             )
     if dest is None or dest.endswith("/"):
         path_out = path_in
@@ -489,17 +504,16 @@ def make_path_out(
         path_out = Path(dest)
     if path_out.normpath().lower() == path_in.normpath().lower():
         raise PathError(
-            f"The output path '{path_out}' cannot equal the input path '{path_in}', ignoring case."
+            f"`{name}` must give an output path other than the input path {path_in}, "
+            f"ignoring case, got {path_out}."
         )
     if ext is None:
         return path_out
-    other_exts = [other_ext for other_ext in dict.fromkeys(other_exts) if other_ext != ext]
-    if lower_extension(path_out) in (ext, *other_exts):
+    extensions = list(dict.fromkeys([ext, *other_exts]))
+    if lower_extension(path_out) in extensions:
         return path_out
-    expected = f"'{ext}'"
-    if len(other_exts) > 0:
-        expected += " (default) or one of " + ", ".join(f"'{e}'" for e in other_exts)
-    raise PathError(f"The output path '{path_out}' has the wrong extension. It must be {expected}.")
+    expected = _format_extensions(extensions, default=True)
+    raise PathError(f"`{name}` must have the extension {expected}, got {path_out}.")
 
 
 def short_path(path: str | Path) -> Path:
