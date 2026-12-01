@@ -90,6 +90,18 @@ Online recordings:
 - `v3.0.0`: <https://asciinema.org/a/718833>
 - `v4.0.0`: <https://asciinema.org/a/pJXDBvCXT9ndHDuo>
 
+The top-level `README.md` shows a copy of the thumbnail of this recording, stored in `docs.svg`.
+Directly including the image does not work, because such images are cached by GitHub,
+and GitHub's servers are apparently block by asciinema.org:
+<https://github.com/asciinema/asciinema-server/issues/479>.
+On a local machine, you can download the `docs.svg` with:
+
+```bash
+curl -o docs.svg https://asciinema.org/a/ID.svg
+```
+
+The `docs.svg` file in the repo has been reduced with [SVGOMG](https://svgomg.net/).
+
 ## Recording for the interactive tutorial
 
 Create the recording with the following command:

@@ -47,7 +47,7 @@ for details.
 
 ## Quick Visual Impression
 
-[![asciicast](https://asciinema.org/a/pJXDBvCXT9ndHDuo.svg)](https://asciinema.org/a/pJXDBvCXT9ndHDuo)
+[![asciicast](https://raw.githubusercontent.com/reproducible-reporting/stepup-core/main/asciinema/docs.svg)](https://asciinema.org/a/pJXDBvCXT9ndHDuo)
 
 ## Documentation
 
