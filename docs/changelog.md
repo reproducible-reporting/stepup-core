@@ -19,7 +19,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
-(no changes yet)
+### Changed
+
+- The error of `make_path_out()` for an output path with an unsupported extension
+  lists all allowed extensions, marking `ext` as the default, instead of only `ext`.
 
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
 

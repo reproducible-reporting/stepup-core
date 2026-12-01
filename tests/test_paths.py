@@ -6,6 +6,7 @@ import ntpath
 import os
 import pathlib
 import pickle
+import re
 import sys
 
 import path as path_lib
@@ -434,7 +435,8 @@ def test_make_path_out():
     assert make_path_out("sub/foo.svg", "dst/", ".pdf") == "dst/foo.pdf"
     assert make_path_out("sub/foo.svg", "dst/", None) == "dst/foo.svg"
     assert make_path_out("sub/foo.svg", "bar.pdf", ".pdf") == "bar.pdf"
-    with pytest.raises(ValueError):
+    message = "The output path 'bar.txt' has the wrong extension. It must be '.pdf'."
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
         make_path_out("foo.svg", "bar.txt", ".pdf")
     with pytest.raises(ValueError):
         make_path_out("foo.pdf", "foo.pdf", ".pdf")
@@ -449,6 +451,16 @@ def test_make_path_out_other_exts():
     assert make_path_out("foo.svg", "bar.png", ".pdf", [".png"]) == "bar.png"
     with pytest.raises(ValueError):
         make_path_out("foo.svg", "bar.jpg", ".pdf", [".png"])
+
+
+def test_make_path_out_other_exts_message():
+    other_exts = (ext for ext in [".png", ".pdf", ".svg", ".png"])
+    message = (
+        "The output path 'sub/bar.jpg' has the wrong extension. "
+        "It must be '.pdf' (default) or one of '.png', '.svg'."
+    )
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        make_path_out("foo.svg", "sub/bar.jpg", ".pdf", other_exts)
 
 
 def test_anchor_path(monkeypatch, path_tmp):

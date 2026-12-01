@@ -420,9 +420,15 @@ def make_path_out(
         path_out = Path(dest)
     if path_out == path_in:
         raise PathError(f"The output path cannot equal the input path: {path_out}")
-    if not (ext is None or path_out.suffix == ext or path_out.suffix in other_exts):
-        raise PathError(f"The output path does not have extension '{ext}': {path_out}.")
-    return path_out
+    if ext is None or path_out.suffix == ext:
+        return path_out
+    other_exts = [other_ext for other_ext in dict.fromkeys(other_exts) if other_ext != ext]
+    if path_out.suffix in other_exts:
+        return path_out
+    expected = f"'{ext}'"
+    if len(other_exts) > 0:
+        expected += " (default) or one of " + ", ".join(f"'{e}'" for e in other_exts)
+    raise PathError(f"The output path '{path_out}' has the wrong extension. It must be {expected}.")
 
 
 def short_path(path: str | Path) -> Path:
