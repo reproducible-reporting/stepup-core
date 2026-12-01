@@ -302,6 +302,10 @@ instead of defining a step that is bound to fail.
 Such a check looks only at the arguments themselves,
 e.g. the value of an option or the extension of a path.
 [`make_path_out()`][stepup.core.path.make_path_out] checks a destination in the same way.
+A helper function that checks an argument returns nothing,
+so that its callers cannot mistake it for a conversion,
+unless it also computes a value that its callers need,
+as `check_extension()` returns the extension.
 
 An extension is recognized in any case, e.g. `scan.PDF` as a PDF file.
 In an API function and in its console script,
