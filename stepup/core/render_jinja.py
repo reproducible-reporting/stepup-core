@@ -23,7 +23,7 @@ __all__ = ("main", "render_jinja_file", "render_jinja_str")
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """Command-line entry point for the `render-jinja` console script."""
+    """Command-line entry point for the `sc-render-jinja` console script."""
     args = _parse_args(argv)
     latex = _resolve_latex(args.mode, args.path_out)
     dir_out = args.path_out.parent.absolute()
@@ -40,7 +40,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Parse the command line arguments of the `render-jinja` console script."""
+    """Parse the command line arguments of the `sc-render-jinja` console script."""
     parser = argparse.ArgumentParser(
         prog="sc-render-jinja",
         description="Render a file with Jinja2.",

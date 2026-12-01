@@ -57,6 +57,10 @@ A few things to keep in mind:
 - If the step runs a Python script or program, make sure you keep `shell=False` in the `step()` call.
   StepUp will then run it in-process via the forkserver when available,
   without spawning a new Python interpreter.
+- When a new API function runs a corresponding new [Console Script](console_scripts.md),
+  make the Python API and the command-line interface as consistent and similar as possible.
+  This makes it easier to understand how the API calls in `plan.py`
+  relate to the commands executed in a workflow.
 
 ## Command Dispatch
 
@@ -329,13 +333,32 @@ to extract them before transforming a path and
 
 ### Output Path Construction
 
-[`make_path_out()`][stepup.core.path.make_path_out] derives an output path from an input
-path, an optional destination, and an optional new extension.
-The destination may be omitted (only the extension changes), a directory (trailing `/`),
-or an explicit file.
-This is the reusable mechanism behind the `dst` argument of
-[`copy()`][stepup.core.api.copy], and it is handy whenever an API function turns one input
-file into a derived output.
+[`make_path_out()`][stepup.core.path.make_path_out] derives an output path
+from an input path, an optional destination, and an optional new extension.
+The destination can be three things:
+
+1. `None`, which writes the output next to the input,
+2. a directory with a trailing `/`, in which the output keeps the stem of the input, or
+3. an explicit file.
+
+The optional `other_exts` argument lists further extensions a file destination may have,
+so that its extension can select the output format.
+`make_path_out()` is the mechanism behind the `dst` argument of [`copy()`][stepup.core.api.copy],
+and it is handy whenever an API function turns one input file into a derived output.
+
+StepUp Report, StepUp Data and StepUp Notebook share a convention for such functions,
+which is recommended for new extension packages as well.
+The destination is a parameter named `dest`,
+placed right after the input path(s) and before the keyword-only arguments.
+It defaults to `None` when the function has a sensible default output,
+as in `convert_jupyter(path_nb, dest=None)`, which writes an HTML file next to the notebook.
+It is required when there is no such default,
+for example when the default would be the input itself, as in `nup_pdf(path_pdf, dest)`,
+or when there is no single input to derive the output from, as in `cat_pdf(paths_pdf, dest)`.
+The docstring of `dest` states which forms are accepted
+and which extensions the output may have.
+`copy()` is the exception that names its destination `dst`,
+because it pairs with `src`, as in `cp` and `shutil.copy()`.
 
 ### Director-Relative Translation
 

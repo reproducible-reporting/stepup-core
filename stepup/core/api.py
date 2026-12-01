@@ -1342,7 +1342,8 @@ def graph(prefix: StrPath) -> None:
     Parameters
     ----------
     prefix
-        The common prefix of the files to write: `<prefix>.txt` and `<prefix>.dot`.
+        The common prefix of the files to write: `<prefix>.txt`, `<prefix>_provenance.dot`
+        and `<prefix>_dependency.dot`.
         If relative, it is interpreted in the working directory of the director.
     """
     get_rpc_client().call.write_graph(coerce_path(prefix))
