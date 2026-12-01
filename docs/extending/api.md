@@ -95,7 +95,7 @@ even though the test only checks the options in this list.
   does not use the same name for the returned object and for the file.
 
 An argument is a path argument when its annotation is `StrPath`,
-optional or not, or a collection of it, e.g. `Collection[StrPath]`,
+optional or not, or an iterable of it, e.g. `StrPath | Iterable[StrPath]`,
 see [Path Coercion](#path-coercion).
 A mapping, e.g. `dict[str, StrPath]`, is not a path argument.
 
@@ -485,7 +485,7 @@ To facilitate the conversion, the module `stepup.core.path` provides the followi
 - `coerce_path()`:
     converts a single path argument to `Path`.
 - `coerce_paths()`:
-    converts a single path argument or a collection of path arguments
+    converts a single path argument or an iterable of path arguments
     to a list of `Path` objects.
 - `coerce_paths2()`:
     converts a list of path arguments or lists thereof to a list of `Path` objects.
