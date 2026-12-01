@@ -1828,6 +1828,11 @@ def script(
     step_info
         Holds relevant information of the step, useful for defining follow-up steps.
 
+    Raises
+    ------
+    PathError
+        When `step_info` does not have the extension `.json`.
+
     Notes
     -----
     - The arguments `inp`, `env`, `recheck`, `out` and `vol` are rarely needed for script steps.
@@ -1844,6 +1849,7 @@ def script(
     out = coerce_paths(out)
     if step_info is not None:
         step_info = coerce_path(step_info)
+        check_extension(step_info, ".json", "step_info")
         # Not `shq()`, which would substitute variables relative to the current directory,
         # whereas `step_info` is relative to `workdir`.
         parts.append(f"--step-info={shlex.quote(step_info)}")

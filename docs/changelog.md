@@ -207,6 +207,11 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   "`name` must ..., got VALUE.",
   e.g. "`duration` must be a finite non-negative number, got -1.0."
   Update code that matches the text of these messages.
+- **Breaking:** `script()` raises a `PathError`
+  when `step_info` does not have the extension `.json`.
+  "Checking Arguments" in the guide for API functions of extensions
+  asks to check the extension of every path argument whose format is known,
+  also when a step would not fail on a file with another extension.
 
 ### Removed
 

@@ -190,6 +190,12 @@ extension = check_extension(path_src, [".md", ".html"], "path_src")
 
 Call it after the substitution of the environment variables, as for any other check.
 
+Check the extension of every path argument whose format is known,
+also for an auxiliary file such as a configuration, a style sheet or a step info file,
+and also when a step would not fail on a file with another extension.
+A wrong extension is almost always a mistake, e.g. two arguments in the wrong order,
+and the step may then quietly give another result than intended.
+
 It returns the extension in lower case.
 Use that result wherever the extension selects what the step does, e.g. its output format,
 so that the code after the check treats a file in the same way as the check did.

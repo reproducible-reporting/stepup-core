@@ -423,6 +423,12 @@ def test_script_forwards_duration(captured_step_kwargs):
     assert captured_step_kwargs[-1]["duration"] == 3.5
 
 
+def test_script_step_info_extension(captured_step_kwargs):
+    with pytest.raises(PathError, match=r"`step_info` must have the extension `\.json`"):
+        script("./script.py", step_info="info.txt")
+    assert captured_step_kwargs == []
+
+
 def test_render_jinja_forwards_duration(captured_step_kwargs):
     render_jinja("template.txt", {"x": 1}, "out.txt", duration=3.5)
     assert captured_step_kwargs[-1]["duration"] == 3.5
