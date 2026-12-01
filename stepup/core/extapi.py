@@ -17,14 +17,15 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import ParamSpec, TypeVar
 
 from .api import get_amended_info, get_info, get_job_i, get_rpc_client, getenv
-from .exceptions import ConfigError, ReportedError, StepUpError
-from .path import Path, StrPath, get_here, get_root, get_stepup_root, translate
+from .exceptions import ConfigError, PathError, ReportedError, StepUpError
+from .path import Path, StrPath, coerce_path, get_here, get_root, get_stepup_root, translate
 from .platform.popen import popen_args
 from .stepinfo import StepInfo, dump_step_info
 from .utils import extract_env_overrides, is_debug, parse_path_filter, truncate_output
 
 __all__ = (
     "check_in_step",
+    "check_input_file",
     "child_env",
     "console_script",
     "convert_env_var",
@@ -117,6 +118,40 @@ def check_in_step(option: str) -> None:
     """
     if get_job_i() < 0:
         raise StepUpError(f"{option} can only be used in a step of StepUp.")
+
+
+def check_input_file(path: StrPath, name: str) -> None:
+    """Check that an input file given on the command line of a console script is a file.
+
+    Call this in `main()` of a console script before the work starts,
+    for every file that the script reads and that is a static input of its step,
+    so that a script run by hand reports a wrong path
+    instead of a traceback or a misleading error of an external program.
+    In a step, the check always passes, because StepUp only runs a step when its inputs exist.
+    Do not call it for a file that the script amends as an input,
+    because such a file may not exist yet when the step starts.
+
+    Parameters
+    ----------
+    path
+        The path to check.
+    name
+        The name of the argument that holds `path`, for the error message,
+        e.g. `template` for a positional argument or `--config` for an option.
+
+    Raises
+    ------
+    PathError
+        When `path` does not exist, or when it is a directory or another kind of file
+        that is not a regular file.
+    """
+    path = coerce_path(path)
+    if not path.exists():
+        raise PathError(f"`{name}` must be an existing file, got {path}.")
+    if path.is_dir():
+        raise PathError(f"`{name}` must be a file, got the directory {path}.")
+    if not path.is_file():
+        raise PathError(f"`{name}` must be a regular file, got {path}.")
 
 
 #

@@ -17,6 +17,7 @@ from stepup.core.exceptions import ConfigError, PathError, ReportedError, StepUp
 from stepup.core.extapi import (
     _stream_for_record,
     check_in_step,
+    check_input_file,
     child_env,
     console_script,
     convert_env_var,
@@ -25,6 +26,7 @@ from stepup.core.extapi import (
     run_subprocess,
     write_step_info,
 )
+from stepup.core.path import Path
 from stepup.core.rpc.client import DummySyncRPCClient
 from stepup.core.stepinfo import StepInfo, load_step_info
 
@@ -518,6 +520,35 @@ def test_check_in_step_outside(monkeypatch: pytest.MonkeyPatch):
 def test_check_in_step_inside(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("STEPUP_JOB_I", "0")
     check_in_step("--info")
+
+
+def test_check_input_file(path_tmp: Path):
+    path_file = path_tmp / "doc.tex"
+    path_file.write_text("", encoding="utf-8")
+    check_input_file(path_file, "tex")
+    check_input_file(str(path_file), "tex")
+
+
+def test_check_input_file_missing(path_tmp: Path):
+    path_file = path_tmp / "doc.tex"
+    with pytest.raises(PathError) as exc_info:
+        check_input_file(path_file, "tex")
+    assert str(exc_info.value) == f"`tex` must be an existing file, got {path_file}."
+
+
+def test_check_input_file_directory(path_tmp: Path):
+    with pytest.raises(PathError) as exc_info:
+        check_input_file(path_tmp, "--config")
+    assert str(exc_info.value) == f"`--config` must be a file, got the directory {path_tmp}."
+
+
+@pytest.mark.requires_fifo
+def test_check_input_file_fifo(path_tmp: Path):
+    path_fifo = path_tmp / "doc.tex"
+    os.mkfifo(path_fifo)
+    with pytest.raises(PathError) as exc_info:
+        check_input_file(path_fifo, "tex")
+    assert str(exc_info.value) == f"`tex` must be a regular file, got {path_fifo}."
 
 
 @attrs.define

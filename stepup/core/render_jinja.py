@@ -17,7 +17,7 @@ import jinja2
 from .api import amend, loadns
 from .constants import DEFAULT_RENDER_JINJA_MODE, LOADNS_EXTENSIONS, RENDER_JINJA_MODES
 from .exceptions import PathError
-from .extapi import console_script, get_local_import_paths
+from .extapi import check_input_file, console_script, get_local_import_paths
 from .path import (
     Path,
     StrPath,
@@ -35,6 +35,9 @@ __all__ = ("main", "render_jinja_file", "render_jinja_str")
 def main(argv: Sequence[str] | None = None) -> None:
     """Run the `sc-render-jinja` console script."""
     args = parse_args(argv)
+    check_input_file(args.template, "template")
+    for path_variables in args.variables:
+        check_input_file(path_variables, "variables")
     latex = _resolve_latex(args.mode, args.path_out)
     dir_out = args.path_out.parent.absolute()
     variables = vars(loadns(*args.variables, dir_out=dir_out, do_amend=False))

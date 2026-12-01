@@ -106,15 +106,30 @@ Both take an optional `argv`, so that tests can call them.
 which reports the expected errors of the script, as explained in [Errors](#errors):
 
 ```python
-from stepup.core.extapi import console_script
+from stepup.core.extapi import check_input_file, console_script
 
 
 @console_script("my-prog")
 def main(argv: Sequence[str] | None = None) -> None:
     """Run the `my-prog` console script."""
     args = parse_args(argv)
+    check_input_file(args.inp, "inp")
     ...
 ```
+
+`main()` checks with [`check_input_file()`][stepup.core.extapi.check_input_file]
+that the input files exist before the work starts.
+In a step, this check always passes,
+because StepUp only runs a step when its inputs exist.
+When the script is run by hand, a wrong path is reported as an error message,
+instead of a traceback or a confusing error of an external program
+that cannot open the file.
+The check applies to every input file on the command line that is a static input of the step,
+but not to a file that the script amends as an input,
+because such a file may not exist yet when the step starts.
+Like `check_in_step()` in [Step Info Files](#step-info-files),
+the check is not part of `parse_args()`,
+so that tests can parse the command of a step without creating its input files.
 
 The return value of `main()` becomes the exit status of the step,
 where `None` means success:

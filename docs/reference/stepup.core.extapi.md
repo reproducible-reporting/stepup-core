@@ -17,6 +17,8 @@ These functions are not intended for use in `plan.py` files.
 
 ## ::: stepup.core.extapi.check_in_step
 
+## ::: stepup.core.extapi.check_input_file
+
 ## ::: stepup.core.extapi.convert_env_var
 
 ## ::: stepup.core.extapi.child_env

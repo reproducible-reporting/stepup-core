@@ -94,6 +94,13 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   and `check_in_step()` lets a console script refuse such an option before its work starts
   when it is run by hand.
   Their use is documented under [Step Info Files](extending/console_scripts.md#step-info-files).
+- `check_input_file()` in `stepup.core.extapi` raises a `PathError`
+  when an input file given on the command line of a console script does not exist
+  or is not a regular file.
+  `sc-render-jinja` checks its template and its variable files with it,
+  so that a wrong path given by hand gives an error message instead of a `FileNotFoundError`.
+  Its use is documented under
+  [The Entry Point Function](extending/console_scripts.md#the-entry-point-function).
 
 ### Changed
 

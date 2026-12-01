@@ -124,6 +124,23 @@ def test_main_dest_equals_template(template_dir: Path, capsys: pytest.CaptureFix
     assert Path("template.txt").read_text(encoding="utf-8") == "Hello {{ name }}!\n"
 
 
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["missing.txt", "variables.json", "out/"], "`template` must be an existing file"),
+        (["template.txt", "missing.json", "out/"], "`variables` must be an existing file"),
+    ],
+)
+def test_main_missing_input(
+    template_dir: Path, capsys: pytest.CaptureFixture, argv: list[str], message: str
+):
+    with pytest.raises(SystemExit) as exc_info:
+        main(argv)
+    assert exc_info.value.code == 1
+    assert capsys.readouterr().err.startswith(f"sc-render-jinja: error: {message}")
+    assert not Path("out/template.txt").exists()
+
+
 def test_main_variables_unsupported_extension(template_dir: Path, capsys: pytest.CaptureFixture):
     # The extension is checked before any file is read, so the file need not exist.
     with pytest.raises(SystemExit) as exc_info:
