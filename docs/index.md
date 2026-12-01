@@ -31,13 +31,17 @@ such as those that produce scientific publications or datasets.
 
 This is the documentation for StepUp Core, the basic framework for StepUp,
 without any domain-specific extensions.
-Domain-specific features are implemented in extension packages.
-Currently, there are:
+Domain-specific features are implemented in extension packages:
 
-- [StepUp RepRep](https://reproducible-reporting.github.io/stepup-reprep/)
-  extension for creating **rep**roducible **rep**orts: papers, presentations, theses, etc.
+- [StepUp Data](https://reproducible-reporting.github.io/stepup-data/)
+  records data files in inventories, packs them into ZIP files and keeps them in sync with Zenodo.
+- [StepUp Notebook](https://reproducible-reporting.github.io/stepup-notebook/)
+  executes Jupyter notebooks with parameters and converts them to HTML or another format.
 - [StepUp Queue](https://reproducible-reporting.github.io/stepup-queue/)
   submits jobs to a SLURM scheduler.
+- [StepUp Report](https://reproducible-reporting.github.io/stepup-report/)
+  builds scientific documents, such as papers, presentations and theses,
+  from LaTeX, Typst and Markdown sources, figures, PDF files and BibTeX databases.
 
 ## Quick Visual Impression of StepUp
 
