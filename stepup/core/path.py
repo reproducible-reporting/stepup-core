@@ -29,6 +29,7 @@ __all__ = (
     "StrPath",
     "anchor_path",
     "apply_affixes",
+    "check_suffix",
     "coerce_path",
     "coerce_paths",
     "coerce_paths2",
@@ -380,6 +381,40 @@ def lower_suffix(path: StrPath) -> str:
     A path without a suffix gives an empty string.
     """
     return coerce_path(path).suffix.lower()
+
+
+def check_suffix(path: StrPath, suffixes: str | Iterable[str], name: str) -> str:
+    """Check that a path has one of the given suffixes, ignoring case.
+
+    Parameters
+    ----------
+    path
+        The path to check.
+    suffixes
+        The allowed suffix, or several allowed suffixes, in lower case, e.g. `.pdf`.
+    name
+        The name of the argument that holds `path`, for the error message.
+
+    Returns
+    -------
+    suffix
+        The suffix of `path` in lower case, as returned by `lower_suffix()`,
+        which is one of `suffixes`.
+
+    Raises
+    ------
+    PathError
+        When the suffix of `path` is not one of `suffixes`.
+    """
+    suffixes = [suffixes] if isinstance(suffixes, str) else list(dict.fromkeys(suffixes))
+    suffix = lower_suffix(path)
+    if suffix in suffixes:
+        return suffix
+    expected = ", ".join(f"`{s}`" for s in suffixes[:-1])
+    if expected != "":
+        expected += " or "
+    expected += f"`{suffixes[-1]}`"
+    raise PathError(f"`{name}` must have the extension {expected}, got {path}.")
 
 
 def make_path_out(

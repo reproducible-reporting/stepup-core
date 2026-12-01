@@ -12,12 +12,14 @@ import sys
 import path as path_lib
 import pytest
 
+from stepup.core.exceptions import PathError
 from stepup.core.path import (
     Path,
     _NtPath,
     _realpath_cached,
     anchor_path,
     apply_affixes,
+    check_suffix,
     coerce_path,
     coerce_paths,
     coerce_paths2,
@@ -491,6 +493,43 @@ def test_make_path_out_case():
 )
 def test_lower_suffix(path: str | pathlib.PurePath, suffix: str):
     assert lower_suffix(path) == suffix
+
+
+@pytest.mark.parametrize(
+    ("path", "suffixes", "suffix"),
+    [
+        ("doc.pdf", ".pdf", ".pdf"),
+        ("Doc.PDF", ".pdf", ".pdf"),
+        (pathlib.PurePosixPath("doc.Md"), [".md", ".html"], ".md"),
+        ("sub.d/doc.html", (".md", ".html"), ".html"),
+    ],
+)
+def test_check_suffix(path: str | pathlib.PurePath, suffixes: str | list[str], suffix: str):
+    assert check_suffix(path, suffixes, "path_doc") == suffix
+
+
+@pytest.mark.parametrize(
+    ("path", "suffixes", "message"),
+    [
+        ("doc.txt", ".pdf", "`path_doc` must have the extension `.pdf`, got doc.txt."),
+        ("doc", ".pdf", "`path_doc` must have the extension `.pdf`, got doc."),
+        ("out/", ".pdf", "`path_doc` must have the extension `.pdf`, got out/."),
+        (
+            "doc.txt",
+            [".md", ".html"],
+            "`path_doc` must have the extension `.md` or `.html`, got doc.txt.",
+        ),
+        (
+            "doc.txt",
+            [".md", ".html", ".md", ".pdf"],
+            "`path_doc` must have the extension `.md`, `.html` or `.pdf`, got doc.txt.",
+        ),
+    ],
+)
+def test_check_suffix_error(path: str, suffixes: str | list[str], message: str):
+    with pytest.raises(PathError) as excinfo:
+        check_suffix(path, suffixes, "path_doc")
+    assert str(excinfo.value) == message
 
 
 def test_anchor_path(monkeypatch, path_tmp):

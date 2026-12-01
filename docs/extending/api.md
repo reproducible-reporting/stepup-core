@@ -180,9 +180,20 @@ e.g. the value of an option or the suffix of a path.
 
 A suffix is recognized in any case, e.g. `scan.PDF` as a PDF file.
 In an API function and in its console script,
-compare a suffix with the result of [`lower_suffix()`][stepup.core.path.lower_suffix],
-and use that result wherever the suffix selects what the step does, e.g. its output format,
+check the suffix of a path argument with [`check_suffix()`][stepup.core.path.check_suffix],
+which raises a `PathError` that names the argument:
+
+```python
+suffix = check_suffix(path_src, [".md", ".html"], "path_src")
+```
+
+Call it after the substitution of the environment variables, as for any other check.
+
+It returns the suffix in lower case.
+Use that result wherever the suffix selects what the step does, e.g. its output format,
 so that the code after the check treats a file in the same way as the check did.
+Where a suffix only selects behavior and is not checked,
+compare it with the result of [`lower_suffix()`][stepup.core.path.lower_suffix].
 
 An API function never opens a file passed as an argument to check its contents,
 and never requires such a file to exist.

@@ -57,6 +57,11 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   `stepup config` lists this variable as one of StepUp Core.
 - `lower_suffix()` in `stepup.core.path` returns the suffix of a path in lower case,
   so that an extension package can recognize a file by its suffix in any case.
+- `check_suffix()` in `stepup.core.path` raises a `PathError`
+  when the suffix of a path is not one of the allowed suffixes, ignoring case,
+  and returns the suffix in lower case.
+  It gives the same check and the same error message
+  in all API functions and console scripts of StepUp Core and its extensions.
 
 ### Changed
 
