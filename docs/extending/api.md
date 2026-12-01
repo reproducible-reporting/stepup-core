@@ -183,9 +183,12 @@ so that the same argument is explained in the same way everywhere:
   the sentence is "The default is `${STEPUP_SPAM_DPI}`, or `96` when the variable is not set."
   When an empty or false value has a meaning of its own,
   e.g. an empty list of additional arguments for a program,
+  or when the variable is not a dependency of the step,
   the sentence names the console script that reads the variable:
   "When `None`, `spam-convert-svg` uses `${STEPUP_SPAM_ARGS}`, split like a shell command,
   or no additional arguments when the variable is not set."
+  When the variable is not a dependency of the step, the next sentence is
+  "Changing `STEPUP_SPAM_TIMEOUT` does not make the step run again."
 - **An option that may have no effect** says when it is used,
   see [Options Without Effect](#options-without-effect).
 - **`path_info`** starts with the sentence given in
