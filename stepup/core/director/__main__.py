@@ -42,7 +42,7 @@ __all__ = ()
 logger = logging.getLogger(__name__)
 
 
-def main():
+def main() -> None:
     write_utf8_unless_terminal()
     args = parse_args()
     mp_ctx = None

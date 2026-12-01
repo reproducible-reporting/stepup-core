@@ -25,7 +25,7 @@ Install the relevant function as a `console_scripts` entry point in your package
 
 ```toml
 [project.scripts]
-my-prog = "your.package:main_function"
+my-prog = "your.package.my_prog:main"
 ```
 
 This can be paired with a [custom API function](api.md), e.g. in `your.package.api`:
@@ -57,12 +57,14 @@ instead of a traceback:
 
 ```python
 import argparse
+from collections.abc import Sequence
 
 from stepup.core.exceptions import PathError
 from stepup.core.path import make_path_out
 
 
-def parse_args(argv=None):
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse and check the command-line arguments of `my-prog`."""
     parser = argparse.ArgumentParser(prog="my-prog")
     parser.add_argument("inp", help="The input file.")
     parser.add_argument(
@@ -87,6 +89,34 @@ or an `IsADirectoryError` when the output is written.
 An API function does not pass `reject_existing_dir=True`,
 because it runs while the plan is made,
 and an unrecorded read of the disk would make the workflow graph depend on its state.
+
+## The Entry Point Function
+
+The module of a console script has a function `main()`, which is the entry point,
+followed by a function `parse_args()`, which builds the parser and checks the arguments.
+Both take an optional `argv`, so that tests can call them:
+
+```python
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the `my-prog` console script."""
+    args = parse_args(argv)
+    ...
+```
+
+The return value of `main()` becomes the exit status of the step,
+where `None` means success:
+
+- Annotate `main()` with `-> None` when it reports a failure
+  by raising an exception or by calling `sys.exit()`.
+- Annotate it with `-> int` when it returns a nonzero status itself,
+  and explain each status in a `Returns` section named `returncode`.
+
+The docstring of `main()` is ``Run the `my-prog` console script.``,
+with a `Returns` section when needed.
+What the program does belongs in the `description` of the argument parser,
+which `--help` shows.
+The summary line of the docstring of `parse_args()` is
+``Parse and check the command-line arguments of `my-prog`.``
 
 ## Examples
 

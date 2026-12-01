@@ -31,7 +31,7 @@ __all__ = ("main", "sb_main")
 #
 
 
-def sb_main():
+def sb_main() -> None:
     """Shortcut for `stepup build` (accepts the same arguments).
 
     Top-level options are not accepted, because `build` is inserted before all arguments,
@@ -41,7 +41,7 @@ def sb_main():
     main()
 
 
-def main():
+def main() -> None:
     """Run a StepUp subcommand and decide the exit status from the exception that reaches here.
 
     A `UsageError` is a mistake the user can fix, so it is reported as a short message.
@@ -72,7 +72,7 @@ def main():
 #
 
 
-def _run_subcommand():
+def _run_subcommand() -> None:
     """Parse the command line and run the requested subcommand if the configuration allows it."""
     parser, loader = _setup_cli()
     args = parser.parse_args()
