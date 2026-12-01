@@ -433,7 +433,7 @@ def make_path_out(
     dest
         Output destination: `None`, a directory with a trailing slash, or a file.
         When `None`, the output is next to `path_in`.
-        In a directory, the output has the name of `path_in`.
+        When `dest` is a directory, the output has the name of `path_in`.
         In all three cases, the output must have extension `ext`,
         unless `ext` is `None` or the extension is one of `other_exts`.
         A destination file may write its extension in any case, e.g. `out.PDF` for `.pdf`.

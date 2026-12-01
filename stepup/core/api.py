@@ -2006,7 +2006,7 @@ def render_jinja(
     resources: dict[str, int] | str | None = None,
     duration: float | None = None,
 ) -> StepInfo:
-    """Render the template with Jinja2.
+    """Render a template with Jinja2.
 
     Parameters
     ----------
@@ -2023,7 +2023,7 @@ def render_jinja(
 
         The very last argument is the output destination:
         a directory with a trailing slash, or a file.
-        In a directory, the output file has the name of the template.
+        When it is a directory, the output file has the name of the template.
     mode
         The format of the Jinja placeholders:
 

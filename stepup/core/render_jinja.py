@@ -59,7 +59,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """
     parser = argparse.ArgumentParser(
         prog="sc-render-jinja",
-        description="Render a file with Jinja2.",
+        description="Render a template with Jinja2.",
     )
     parser.add_argument("template", type=Path, help="The template file.")
     parser.add_argument(
@@ -76,7 +76,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "dest",
         type=to_slash,
         help="Output destination: a directory with a trailing slash, or a file. "
-        "In a directory, the output file has the name of the template.",
+        "When it is a directory, the output file has the name of the template.",
     )
     parser.add_argument(
         "--mode",
