@@ -2049,7 +2049,8 @@ def render_jinja(
         or when no variables are given, neither as a file nor as a dictionary.
     PathError
         When a file with variables does not have a `.json`, `.toml`, `.yaml`,
-        `.yml`, or `.py` extension.
+        `.yml`, or `.py` extension,
+        or when the output is the template itself.
     TypeError
         When fewer than three positional arguments are given.
 
