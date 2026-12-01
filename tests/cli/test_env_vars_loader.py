@@ -209,7 +209,7 @@ def test_rejected_values(monkeypatch, path_tmp, clean_env):
 @pytest.mark.parametrize(
     ("name", "value", "message"),
     [
-        ("STEPUP_DEBUG", "maybe", "Cannot interpret 'maybe' as a boolean value"),
+        ("STEPUP_DEBUG", "maybe", "not a boolean: 'maybe'"),
         ("STEPUP_MAX_OUTPUT_SIZE", "lots", "invalid literal for int() with base 10: 'lots'"),
         ("STEPUP_PATH_FILTER", "+a:b", "Invalid filter item: b"),
         ("STEPUP_RPC_TRANSPORT", "udp", "must be "),

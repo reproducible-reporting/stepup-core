@@ -80,7 +80,7 @@ def test_cli_bad_debug_without_traceback(monkeypatch, path_tmp, capsys, clean_en
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "Traceback" not in captured.err
-    assert "$STEPUP_DEBUG: Cannot interpret 'maybe' as a boolean value." in captured.err
+    assert "$STEPUP_DEBUG: not a boolean: 'maybe'" in captured.err
     assert "Run 'stepup config'" in captured.err
 
 
@@ -90,7 +90,7 @@ def test_cli_config_survives_bad_debug(monkeypatch, path_tmp, capsys, clean_env)
     assert _run_main(monkeypatch, path_tmp, ["config"]) == ReturnCode.INTERNAL.value
     captured = capsys.readouterr()
     line = _find_line(captured.out, "#   STEPUP_DEBUG = ")
-    assert line.endswith("<-- ERROR: Cannot interpret 'maybe' as a boolean value.")
+    assert line.endswith("<-- ERROR: not a boolean: 'maybe'")
     assert captured.err == ""
 
 

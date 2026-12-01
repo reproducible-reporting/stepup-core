@@ -15,17 +15,24 @@ A converter works in all places where StepUp expects a function of this kind:
   in which case the name of the converter appears in the error message,
   e.g. `invalid boolean value: 'maybe'`,
 - as the `validator` of an [`EnvVarInfo`][stepup.core.env_vars.EnvVarInfo],
-- and in a step that reads an environment variable,
-  e.g. `boolean(os.getenv("STEPUP_FANCY_VERBOSE", "0"))`,
-  in which case a `StepUpError` is reported as a short message without a traceback.
+- and in a step or a console script that reads an environment variable,
+  through [`convert_env_var()`][stepup.core.extapi.convert_env_var],
+  which names the variable in the error message.
 """
 
 import decimal
+import math
 from decimal import Decimal
 
 from .exceptions import StepUpError
 
-__all__ = ("boolean", "positive_decimal", "positive_int")
+__all__ = (
+    "boolean",
+    "non_negative_float",
+    "non_negative_int",
+    "positive_decimal",
+    "positive_int",
+)
 
 
 def boolean(value: str | bool) -> bool:
@@ -47,9 +54,9 @@ def boolean(value: str | bool) -> bool:
     Raises
     ------
     StepUpError
-        If the string cannot be interpreted as a boolean value.
+        When the string cannot be interpreted as a boolean value.
     TypeError
-        If the value is neither a string nor a boolean.
+        When the value is neither a string nor a boolean.
 
     Examples
     --------
@@ -67,7 +74,7 @@ def boolean(value: str | bool) -> bool:
             return True
         if value.lower() in ("no", "false", "f", "n", "0"):
             return False
-        raise StepUpError(f"Cannot interpret '{value}' as a boolean value.")
+        raise StepUpError(f"not a boolean: {value!r}")
     raise TypeError(f"Expected a boolean value or string. Got {type(value).__name__}")
 
 
@@ -87,7 +94,7 @@ def positive_int(value: str | int) -> int:
     Raises
     ------
     StepUpError
-        If the value is not an integer or is not strictly positive.
+        When the value is not an integer or is not strictly positive.
 
     Examples
     --------
@@ -100,6 +107,72 @@ def positive_int(value: str | int) -> int:
         raise StepUpError(f"not an integer: {value!r}") from exc
     if number <= 0:
         raise StepUpError(f"must be strictly positive: {value!r}")
+    return number
+
+
+def non_negative_int(value: str | int) -> int:
+    """Convert a value to an integer, requiring it to be zero or positive.
+
+    Parameters
+    ----------
+    value
+        The value to convert, e.g. `"30"` or `30`.
+
+    Returns
+    -------
+    number
+        The non-negative integer.
+
+    Raises
+    ------
+    StepUpError
+        When the value is not an integer or is negative.
+
+    Examples
+    --------
+    >>> non_negative_int('0')
+    0
+    """
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise StepUpError(f"not an integer: {value!r}") from exc
+    if number < 0:
+        raise StepUpError(f"must not be negative: {value!r}")
+    return number
+
+
+def non_negative_float(value: str | float) -> float:
+    """Convert a value to a finite float, requiring it to be zero or positive.
+
+    Parameters
+    ----------
+    value
+        The value to convert, e.g. `"2.5"` or `2.5`.
+
+    Returns
+    -------
+    number
+        The non-negative number.
+
+    Raises
+    ------
+    StepUpError
+        When the value is not a number, is not finite or is negative.
+
+    Examples
+    --------
+    >>> non_negative_float('2.5')
+    2.5
+    """
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise StepUpError(f"not a number: {value!r}") from exc
+    if not math.isfinite(number):
+        raise StepUpError(f"must be finite: {value!r}")
+    if number < 0:
+        raise StepUpError(f"must not be negative: {value!r}")
     return number
 
 
@@ -124,7 +197,7 @@ def positive_decimal(value: str | float) -> Decimal:
     Raises
     ------
     StepUpError
-        If the value is not a number or is not strictly positive.
+        When the value is not a number or is not strictly positive.
 
     Examples
     --------

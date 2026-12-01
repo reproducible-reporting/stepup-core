@@ -7,7 +7,13 @@ from decimal import Decimal
 
 import pytest
 
-from stepup.core.converters import boolean, positive_decimal, positive_int
+from stepup.core.converters import (
+    boolean,
+    non_negative_float,
+    non_negative_int,
+    positive_decimal,
+    positive_int,
+)
 from stepup.core.exceptions import StepUpError
 
 
@@ -22,7 +28,7 @@ def test_boolean_false(value):
 
 
 def test_boolean_invalid():
-    with pytest.raises(StepUpError, match=r"Cannot interpret 'maybe' as a boolean value."):
+    with pytest.raises(StepUpError, match=r"^not a boolean: 'maybe'$"):
         boolean("maybe")
 
 
@@ -43,6 +49,40 @@ def test_positive_int(value, expected):
 def test_positive_int_invalid(value, message):
     with pytest.raises(StepUpError, match=message):
         positive_int(value)
+
+
+@pytest.mark.parametrize(("value", "expected"), [("0", 0), ("30", 30), (30, 30)])
+def test_non_negative_int(value, expected):
+    assert non_negative_int(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [("-1", "must not be negative: '-1'"), ("1.5", "not an integer: '1.5'")],
+)
+def test_non_negative_int_invalid(value, message):
+    with pytest.raises(StepUpError, match=message):
+        non_negative_int(value)
+
+
+@pytest.mark.parametrize(("value", "expected"), [("0", 0.0), ("2.5", 2.5), (3, 3.0)])
+def test_non_negative_float(value, expected):
+    assert non_negative_float(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("-0.5", "must not be negative: '-0.5'"),
+        ("abc", "not a number: 'abc'"),
+        ("", "not a number: ''"),
+        ("nan", "must be finite: 'nan'"),
+        ("inf", "must be finite: 'inf'"),
+    ],
+)
+def test_non_negative_float_invalid(value, message):
+    with pytest.raises(StepUpError, match=message):
+        non_negative_float(value)
 
 
 @pytest.mark.parametrize(

@@ -15,6 +15,8 @@ These functions are not intended for use in `plan.py` files.
 
 ## ::: stepup.core.extapi.console_script
 
+## ::: stepup.core.extapi.convert_env_var
+
 ## ::: stepup.core.extapi.child_env
 
 ## ::: stepup.core.extapi.run_subprocess

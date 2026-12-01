@@ -12,11 +12,12 @@ import sys
 import pytest
 
 from stepup.core import api, extapi
-from stepup.core.exceptions import ConfigError, PathError, ReportedError, UsageError
+from stepup.core.exceptions import ConfigError, PathError, ReportedError, StepUpError, UsageError
 from stepup.core.extapi import (
     _stream_for_record,
     child_env,
     console_script,
+    convert_env_var,
     filter_dependencies,
     record_subprocess,
     run_subprocess,
@@ -67,6 +68,38 @@ def test_console_script_keeps_other_errors(exc: BaseException, capsys: pytest.Ca
     with pytest.raises(type(exc)):
         _make_main(exc)()
     assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("do_amend", [True, False])
+def test_convert_env_var(monkeypatch: pytest.MonkeyPatch, do_amend: bool):
+    amended = []
+    monkeypatch.setattr("stepup.core.api.amend", lambda **kwargs: amended.append(kwargs))
+    monkeypatch.setenv("STEPUP_FANCY_NUM", "3")
+    assert convert_env_var("STEPUP_FANCY_NUM", "1", int, do_amend=do_amend) == 3
+    assert amended == ([{"env": "STEPUP_FANCY_NUM"}] if do_amend else [])
+
+
+def test_convert_env_var_default(monkeypatch: pytest.MonkeyPatch):
+    """The default is converted like a value that is set."""
+    monkeypatch.delenv("STEPUP_FANCY_NUM", raising=False)
+    assert convert_env_var("STEPUP_FANCY_NUM", "1", int, do_amend=False) == 1
+
+
+def test_convert_env_var_invalid(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("STEPUP_FANCY_NUM", "x")
+    with pytest.raises(ConfigError, match=r"^Invalid value of STEPUP_FANCY_NUM: x is bad$"):
+        convert_env_var("STEPUP_FANCY_NUM", "1", _reject, do_amend=False)
+
+
+def test_convert_env_var_value_error(monkeypatch: pytest.MonkeyPatch):
+    """A plain `ValueError`, as raised by `float()`, is converted too."""
+    monkeypatch.setenv("STEPUP_FANCY_NUM", "x")
+    with pytest.raises(ConfigError, match=r"^Invalid value of STEPUP_FANCY_NUM: could not convert"):
+        convert_env_var("STEPUP_FANCY_NUM", "1", float, do_amend=False)
+
+
+def _reject(value: str) -> str:
+    raise StepUpError(f"{value} is bad")
 
 
 def test_filter_dependencies(monkeypatch, path_tmp):

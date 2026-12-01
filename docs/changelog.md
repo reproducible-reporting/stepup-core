@@ -81,9 +81,20 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   The attribute `console_script_exceptions` lists the scripts that are exempt.
   The checks are documented under
   [Testing the Conventions](extending/console_scripts.md#testing-the-conventions).
+- `convert_env_var()` in `stepup.core.extapi` reads and converts an environment variable
+  and raises a `ConfigError` that names the variable when the value is invalid.
+  Like `getenv()`, it makes the variable an environment dependency of the step,
+  unless `do_amend=False` is given.
+  Its use is documented under [Reading a Variable](extending/env_vars.md#reading-a-variable).
+- `non_negative_int()` and `non_negative_float()` in `stepup.core.converters`
+  convert a value that may be zero, as `positive_int()` does for one that may not.
+  `non_negative_float()` also rejects `nan` and infinite values.
 
 ### Changed
 
+- The message of `boolean()` in `stepup.core.converters` for an invalid value
+  is `not a boolean: 'maybe'`, in the form of the other converters.
+  It appears in the output of `stepup config` for an invalid boolean variable.
 - **Breaking:** The argument `declare` of `is_offline()` is renamed to `do_amend`,
   the name that `loadns()` and `dumpns()` use for an argument that amends the current step.
 - `loadns()`, `dumpns()` and `call()` raise a `PathError` for a file with an unsupported suffix,

@@ -96,6 +96,29 @@ or when a variable is registered twice or is also the variable of a setting.
 It also reports a validator that raises another exception than `ValueError`,
 as a bug in the package.
 
+## Reading a Variable
+
+A step or a console script that reads a variable converts its value with
+[`convert_env_var()`][stepup.core.extapi.convert_env_var].
+It raises a [`ConfigError`][stepup.core.exceptions.ConfigError] that names the variable,
+e.g. `Invalid value of STEPUP_FANCY_VERBOSE: not a boolean: 'maybe'`,
+which a console script reports without a traceback.
+Passing the validator of the registry as the converter
+makes the step accept the same values as `stepup config`.
+
+```python
+from stepup.core.converters import boolean
+from stepup.core.extapi import convert_env_var
+
+verbose = convert_env_var("STEPUP_FANCY_VERBOSE", "0", boolean)
+```
+
+By default, the variable becomes an environment dependency of the step,
+as with [`getenv()`][stepup.core.api.getenv],
+so that the step runs again when the variable changes.
+A variable that does not change the outputs of the step,
+such as a timeout, is read with `do_amend=False`.
+
 ## Secrets
 
 A secret, such as a token or a password, must be read from an environment variable

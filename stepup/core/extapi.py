@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import ParamSpec, TypeVar
 
 from .api import get_job_i, get_rpc_client, getenv
-from .exceptions import ReportedError
+from .exceptions import ConfigError, ReportedError
 from .path import Path, StrPath, get_here, get_root, get_stepup_root, translate
 from .platform.popen import popen_args
 from .utils import extract_env_overrides, is_debug, parse_path_filter, truncate_output
@@ -25,6 +25,7 @@ from .utils import extract_env_overrides, is_debug, parse_path_filter, truncate_
 __all__ = (
     "child_env",
     "console_script",
+    "convert_env_var",
     "filter_dependencies",
     "get_local_import_paths",
     "record_subprocess",
@@ -92,6 +93,62 @@ def console_script(prog: str) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
         return wrapper
 
     return decorator
+
+
+#
+# Environment Variables
+#
+
+
+_T = TypeVar("_T")
+
+
+def convert_env_var(
+    name: str, default: str, converter: Callable[[str], _T], *, do_amend: bool = True
+) -> _T:
+    """Read an environment variable and convert its value, naming the variable when it is invalid.
+
+    Parameters
+    ----------
+    name
+        The name of the environment variable.
+    default
+        The value used when the variable is not set.
+        It is converted in the same way as a value that is set.
+    converter
+        A function that raises a `ValueError` when the value cannot be used,
+        such as one of the converters in [`stepup.core.converters`](stepup.core.converters.md).
+    do_amend
+        When `True`, the variable is read with [`getenv()`][stepup.core.api.getenv],
+        which makes it an environment dependency of the current step.
+        When `False`, it is read with `os.getenv()`,
+        for a variable that does not change the outputs of the step.
+
+    Returns
+    -------
+    converted
+        The value returned by `converter`.
+
+    Raises
+    ------
+    ConfigError
+        When `converter` raises a `ValueError`,
+        with a message of the form `Invalid value of NAME: ...`.
+
+    Examples
+    --------
+    ```python
+    from stepup.core.converters import boolean
+    from stepup.core.extapi import convert_env_var
+
+    verbose = convert_env_var("STEPUP_FANCY_VERBOSE", "0", boolean)
+    ```
+    """
+    value = getenv(name, default) if do_amend else os.getenv(name, default)
+    try:
+        return converter(value)
+    except ValueError as exc:
+        raise ConfigError(f"Invalid value of {name}: {exc}") from exc
 
 
 #
