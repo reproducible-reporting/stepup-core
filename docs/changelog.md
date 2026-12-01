@@ -267,6 +267,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   unless `do_amend=False`.
 - `get_info()` outside a step raises a `StepUpError` with a clear message,
   instead of a `TypeError` about unpacking `None`.
+- Declaring an output or volatile file no longer slows down sharply
+  when more than about 500 glob patterns are registered.
+  The regexes of the patterns were recompiled on every declaration,
+  because there were more of them than the cache of Python's `re` module can hold.
 
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
 

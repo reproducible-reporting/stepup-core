@@ -3,6 +3,7 @@
 """The `Workflow` is a `Trellis` subclass with more concrete node implementations."""
 
 import asyncio
+import functools
 import json
 import logging
 import os
@@ -525,6 +526,19 @@ def _static_tree_product_message(tree_path: str, path: str) -> str:
         "a static tree is the sole owner of the files under it, in either order. "
         "Move the output outside the tree, or narrow the tree."
     )
+
+
+@functools.cache
+def _compile_regex(regex: str) -> re.Pattern[str]:
+    """Compile a regex stored for a glob pattern, once per distinct string.
+
+    The cache of the `re` module does not suffice for this,
+    because the stored regexes are tested in the same order on every check.
+    As of Python 3.15, that cache holds 512 entries and evicts the least recently used one,
+    so with more registered patterns than that, every lookup misses.
+    An unbounded cache is fine, because the distinct patterns are bounded by one build.
+    """
+    return re.compile(regex)
 
 
 def _glob_product_message(pattern: str, glob_step_label: str, path: str, step_label: str) -> str:
@@ -2533,6 +2547,27 @@ class Workflow(Trellis):
             for node_i, label, name, value in self.db.execute(sql)
         ]
 
+    def _attached_nglobs(self) -> Iterator[tuple[str, str, re.Pattern[str]]]:
+        """Iterate over the patterns registered by all attached steps, as compiled regexes.
+
+        Unlike `nglob_registrations`, this does not deserialize the recorded matches.
+
+        Yields
+        ------
+        step_label
+            The label of the step that registered the pattern.
+        pattern
+            The glob pattern, as registered.
+        regex
+            The compiled regex that matches the paths the pattern selects.
+        """
+        sql = (
+            "SELECT node.label, nglob.pattern, nglob.regex FROM nglob "
+            "JOIN node ON node.i = nglob.node WHERE NOT node.detached"
+        )
+        for step_label, pattern, regex in self.db.execute(sql):
+            yield step_label, pattern, _compile_regex(regex)
+
     def matches_any_glob(self, path: str) -> bool:
         """Test whether any registered glob pattern matches `path`.
 
@@ -2541,10 +2576,7 @@ class Workflow(Trellis):
         so the pattern itself is the only record that the path is interesting.
         Only the stored regexes are consulted, so no match set has to be deserialized.
         """
-        sql = (
-            "SELECT nglob.regex FROM nglob JOIN node ON node.i = nglob.node WHERE NOT node.detached"
-        )
-        return any(re.compile(regex).fullmatch(path) for (regex,) in self.db.execute(sql))
+        return any(regex.fullmatch(path) for _, _, regex in self._attached_nglobs())
 
     def register_nglob(self, step: Step, ng: NamedGlob) -> None:
         """Register a glob pattern used by a step and validate its matches.
@@ -2575,7 +2607,7 @@ class Workflow(Trellis):
         # The test is lexical, like the one in _raise_if_glob_match,
         # so the outcome does not depend on whether the file exists on disk yet.
         # Detached nodes are excluded: their state is a memory of a former life, not a claim.
-        regex = re.compile(convert_nglob_to_regex(ng.pattern, ng.subs))
+        regex = _compile_regex(convert_nglob_to_regex(ng.pattern, ng.subs))
         states = ", ".join(
             str(state.value)
             for state in FILE_STATES_BY_ROLE[FileRole.OUTPUT]
@@ -2670,13 +2702,10 @@ class Workflow(Trellis):
         """
         if not product_paths:
             return
-        sql = (
-            "SELECT node.label, nglob.pattern, nglob.regex FROM nglob "
-            "JOIN node ON node.i = nglob.node WHERE NOT node.detached"
-        )
-        for glob_step_label, pattern, regex in self.db.execute(sql):
-            for path in sorted(product_paths):
-                if re.compile(regex).fullmatch(path):
+        sorted_paths = sorted(product_paths)
+        for glob_step_label, pattern, regex in self._attached_nglobs():
+            for path in sorted_paths:
+                if regex.fullmatch(path):
                     raise GraphError(
                         _glob_product_message(pattern, glob_step_label, path, step_label)
                     )

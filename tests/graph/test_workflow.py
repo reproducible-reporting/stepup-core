@@ -1893,6 +1893,19 @@ async def test_define_step_output_matching_glob_raises(wfp: Workflow):
         assert wfp.find(Step, "touch out.txt") is None
 
 
+async def test_define_step_output_matching_glob_raises_many_patterns(wfp: Workflow):
+    """The check holds with more patterns than the cache of the `re` module has entries."""
+    async with wfp.db:
+        plan = wfp.find(Step, "./plan.py")
+        for j in range(600):
+            wfp.register_nglob(plan, NamedGlob(f"sub{j}/*.txt"))
+        assert wfp.matches_any_glob("sub599/out.txt")
+        assert not wfp.matches_any_glob("sub600/out.txt")
+        with pytest.raises(GraphError, match=r"Glob pattern \(sub599/\*\.txt\)"):
+            wfp.define_step(plan, "touch sub599/out.txt", out_paths=["sub599/out.txt"])
+        assert wfp.find(Step, "touch sub599/out.txt") is None
+
+
 async def test_amend_step_output_matching_glob_raises(wfp: Workflow):
     async with wfp.db:
         plan = wfp.find(Step, "./plan.py")
