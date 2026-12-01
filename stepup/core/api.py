@@ -706,13 +706,13 @@ def call(
 
     Raises
     ------
+    PathError
+        When `executable` does not contain a path separator or is absolute,
+        or when the extension of `args_file` is not `.json`, `.yaml`, or `.yml`.
     StepUpError
         When `optional` and `planning` are both `True`,
         when `function` is not a valid Python function name,
         or when the inline JSON string exceeds 128 KiB (use `args_file` instead).
-    PathError
-        When `executable` does not contain a path separator or is absolute,
-        or when the extension of `args_file` is not `.json`, `.yaml`, or `.yml`.
     """
     # Validate mutually exclusive flags.
     if optional and planning:
@@ -1645,12 +1645,17 @@ def copy(
     step_info
         Holds relevant information of the step, useful for defining follow-up steps.
 
+    Raises
+    ------
+    PathError
+        When the copy is `src` itself, e.g. when `dst` is the directory of `src`.
+
     Notes
     -----
     Environment variables in `src` and `dst` are substituted immediately,
     and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
     These substitutions are based on the state of `os.environ` in the calling script,
-    at the time this function is called, not when the copy is actually made.
+    at the time this function is called, not when the step is executed.
     """
     with subs_env_vars() as subs_env:
         su_src = subs_env(src)
@@ -2042,6 +2047,10 @@ def render_jinja(
 
     Raises
     ------
+    PathError
+        When a file with variables does not have a `.json`, `.toml`, `.yaml`,
+        `.yml`, or `.py` extension,
+        or when the output is the template itself.
     StepUpError
         When the first argument is not a path to a template,
         when the last argument is not a path to a destination,
@@ -2049,10 +2058,6 @@ def render_jinja(
         when a key of a dictionary is not a string,
         when a value of a dictionary cannot be serialized to JSON,
         or when `mode` is not one of `'auto'`, `'plain'`, or `'latex'`.
-    PathError
-        When a file with variables does not have a `.json`, `.toml`, `.yaml`,
-        `.yml`, or `.py` extension,
-        or when the output is the template itself.
     TypeError
         When fewer than two positional arguments are given.
 
@@ -2062,7 +2067,7 @@ def render_jinja(
     are substituted immediately,
     and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
     These substitutions are based on the state of `os.environ` in the calling script,
-    at the time this function is called, not when the template is actually rendered.
+    at the time this function is called, not when the step is executed.
     """
     # Parse the positional arguments
     if len(args) < 2:
