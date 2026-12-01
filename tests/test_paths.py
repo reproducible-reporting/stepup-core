@@ -27,6 +27,7 @@ from stepup.core.path import (
     get_here,
     get_root,
     is_path_type,
+    lower_suffix,
     make_path_out,
     to_slash,
     translate,
@@ -461,6 +462,35 @@ def test_make_path_out_other_exts_message():
     )
     with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
         make_path_out("foo.svg", "sub/bar.jpg", ".pdf", other_exts)
+
+
+def test_make_path_out_case():
+    """An extension matches in any case, and the output cannot be the input in another case."""
+    assert make_path_out("foo.svg", "bar.PDF", ".pdf") == "bar.PDF"
+    assert make_path_out("foo.svg", "bar.Png", ".pdf", [".png"]) == "bar.Png"
+    assert make_path_out("foo.SVG", None, ".pdf") == "foo.pdf"
+    message = "The output path 'foo.pdf' cannot equal the input path 'foo.PDF', ignoring case."
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        make_path_out("foo.PDF", None, ".pdf")
+    with pytest.raises(ValueError):
+        make_path_out("Notes.txt", "notes.txt", None)
+    with pytest.raises(ValueError):
+        make_path_out("Notes.txt", "./sub/../notes.txt", None)
+
+
+@pytest.mark.parametrize(
+    ("path", "suffix"),
+    [
+        ("scan.pdf", ".pdf"),
+        ("scan.PDF", ".pdf"),
+        (pathlib.PurePath("sub.d/Data.Json"), ".json"),
+        ("archive.tar.GZ", ".gz"),
+        ("README", ""),
+        ("sub.d/", ""),
+    ],
+)
+def test_lower_suffix(path: str | pathlib.PurePath, suffix: str):
+    assert lower_suffix(path) == suffix
 
 
 def test_anchor_path(monkeypatch, path_tmp):

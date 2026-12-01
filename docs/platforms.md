@@ -31,6 +31,12 @@ StepUp is platform independent in everything it does itself:
   This includes the files in `.stepup/`, `graph.txt`
   and the files written by `dumpns()` and `render_jinja()`.
 
+StepUp also compares paths as strings on every platform,
+which is a known limitation on macOS and Windows,
+because their default file systems do not distinguish upper and lower case.
+For StepUp, `Data.csv` and `data.csv` are two different files,
+even when they are the same file on disk, and StepUp does not detect such a pair.
+
 Whatever happens outside the `plan.py` files, e.g. in shell commands and scripts,
 is for you to make reproducible across platforms,
 because StepUp does not change what the programs of a step do.
@@ -66,13 +72,6 @@ The differences you are most likely to run into are:
   Windows has no executable bit,
   so a script that you add to Git on Windows is not executable after a checkout on Linux or macOS.
   Mark it with `git add --chmod=+x script.py`.
-- **Case of file names.**
-  The default file systems of macOS and Windows do not distinguish upper and lower case,
-  while StepUp compares paths as strings.
-  For StepUp, `Data.csv` and `data.csv` are two different files,
-  even when they are the same file on disk.
-  Spell each path the same way throughout a workflow,
-  and do not create files whose names only differ in case.
 - **The programs of shell commands.**
   A shell command runs the programs that its shell finds on `PATH`:
   the GNU tools on Linux, the BSD tools on macOS, and on Windows those of the shell you installed.

@@ -15,7 +15,7 @@ import attrs
 
 from ..exceptions import RunError
 from ..graph.outcome import ChildOutcome
-from ..path import Path
+from ..path import Path, lower_suffix
 from .copy import is_builtin_copy, run_builtin_copy
 from .forkserver import exec_in_forkserver, forkserver_entry
 from .subprocess import check_executable, run_subprocess
@@ -284,7 +284,7 @@ async def launch_command(
         return await run_builtin_copy(parts[2], parts[3], cwd, run)
     if shell:
         return await run_subprocess(command, shell=True, env=env, cwd=cwd, run=run)
-    if parts[0].endswith(".py"):
+    if lower_suffix(parts[0]) == ".py":
         return await _run_python_script(parts[0], parts[1:], env, cwd, mp_ctx, run)
     try:
         ep_value, warning = _detect_python_entrypoint(parts[0])

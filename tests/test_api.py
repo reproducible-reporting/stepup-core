@@ -288,6 +288,16 @@ def test_loadns_amend_before_read(monkeypatch, amend_sub):
         loadns("missing.json")
 
 
+def test_loadns_dumpns_suffix_any_case(path_tmp):
+    """The format of a variables file is recognized by its suffix in any case."""
+    dumpns(path_tmp / "a.JSON", {"a": 10})
+    dumpns(path_tmp / "b.Yml", {"b": 20})
+    (path_tmp / "c.TOML").write_text("c = 30\n", encoding="utf-8")
+    (path_tmp / "d.PY").write_text("d = 40\n", encoding="utf-8")
+    paths = [path_tmp / name for name in ("a.JSON", "b.Yml", "c.TOML", "d.PY")]
+    assert vars(loadns(*paths)) == {"a": 10, "b": 20, "c": 30, "d": 40}
+
+
 def test_loadns_unsupported_not_amended(amend_sub):
     """All suffixes are checked before any file is amended or read."""
     with pytest.raises(StepUpError, match="unsupported"):

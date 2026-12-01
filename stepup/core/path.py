@@ -40,6 +40,7 @@ __all__ = (
     "get_root",
     "get_stepup_root",
     "is_path_type",
+    "lower_suffix",
     "make_path_out",
     "parent_dir",
     "short_path",
@@ -371,6 +372,16 @@ def parent_dir(path: StrPath) -> str:
     return str(coerce_path(path).parent) or "."
 
 
+def lower_suffix(path: StrPath) -> str:
+    """Return the suffix of a path in lower case, e.g. `.pdf` for `scan.PDF`.
+
+    Compare the suffix of a path with the result of this function,
+    so that a file is recognized whatever the case of its extension.
+    A path without a suffix gives an empty string.
+    """
+    return coerce_path(path).suffix.lower()
+
+
 def make_path_out(
     path_in: StrPath, dest: StrPath | None, ext: str | None, other_exts: Iterable[str] = ()
 ) -> Path:
@@ -386,11 +397,12 @@ def make_path_out(
         a destination directory (requires trailing slash) or a file.
         In all three cases, the output must have extension `ext`,
         unless `ext` is `None` or the extension is one of `other_exts`.
+        A destination file may write its extension in any case, e.g. `out.PDF` for `.pdf`.
     ext
-        The (new) extension of the output, e.g. `.pdf`.
+        The (new) extension of the output in lower case, e.g. `.pdf`.
         When `None`, the extension of the input is preserved.
     other_exts
-        Other extensions that are allowed for the output.
+        Other extensions in lower case that are allowed for the output.
 
     Returns
     -------
@@ -400,8 +412,10 @@ def make_path_out(
     Raises
     ------
     PathError
-        If the output path is equal to the input path,
+        If the output path is equal to the input path, after normalization and ignoring case,
         or if the output path does not have the expected extension.
+        Paths that differ only in case are the same file
+        on the default file systems of macOS and Windows.
     """
     path_in = coerce_path(path_in)
     if dest is not None:
@@ -418,12 +432,14 @@ def make_path_out(
                 path_out = Path(dest) / path_out
     else:
         path_out = Path(dest)
-    if path_out == path_in:
-        raise PathError(f"The output path cannot equal the input path: {path_out}")
-    if ext is None or path_out.suffix == ext:
+    if path_out.normpath().lower() == path_in.normpath().lower():
+        raise PathError(
+            f"The output path '{path_out}' cannot equal the input path '{path_in}', ignoring case."
+        )
+    if ext is None:
         return path_out
     other_exts = [other_ext for other_ext in dict.fromkeys(other_exts) if other_ext != ext]
-    if path_out.suffix in other_exts:
+    if lower_suffix(path_out) in (ext, *other_exts):
         return path_out
     expected = f"'{ext}'"
     if len(other_exts) > 0:

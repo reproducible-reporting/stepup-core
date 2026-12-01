@@ -55,6 +55,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - `overwrite_expected_requested()` in `stepup.core.pytest`
   tells whether the environment variable `STEPUP_OVERWRITE_EXPECTED` is set to a true value.
   `stepup config` lists this variable as one of StepUp Core.
+- `lower_suffix()` in `stepup.core.path` returns the suffix of a path in lower case,
+  so that an extension package can recognize a file by its suffix in any case.
 
 ### Changed
 
@@ -65,6 +67,15 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   so a test of an example no longer passes it.
 - The error of `make_path_out()` for an output path with an unsupported extension
   lists all allowed extensions, marking `ext` as the default, instead of only `ext`.
+- StepUp Core recognizes the suffix of a file in any case, e.g. `vars.JSON` as a JSON file.
+  This holds for `loadns()`, `dumpns()`, the mode `auto` of `render_jinja()`,
+  a step whose program is a Python script, e.g. `./script.PY`,
+  and a destination file of `make_path_out()`, e.g. `out.PDF` for the extension `.pdf`.
+- `make_path_out()` refuses an output path that equals the input path
+  after normalization and ignoring case, e.g. `copy("Notes.txt", "notes.txt")`,
+  also on Linux, where these are two different files.
+  Such paths are the same file on the default file systems of macOS and Windows,
+  and the step would overwrite its own input there.
 - The last positional argument of `sc-render-jinja` is an output destination, `dest`,
   with the same meaning as in [`render_jinja()`][stepup.core.api.render_jinja]:
   a directory (with a trailing slash) or a file.

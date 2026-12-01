@@ -87,7 +87,7 @@ from rich.text import Text
 
 from ..converters import boolean
 from ..exceptions import ConfigError, ConsistencyError
-from ..path import Path, short_path
+from ..path import Path, lower_suffix, short_path
 from .tool import ERROR_STYLE, print_error
 
 __all__ = (
@@ -601,7 +601,7 @@ class ConfigLoader:
         path = Path(config_path).expanduser()
         if not path.is_file():
             return None
-        if path.suffix.lower() != ".toml":
+        if lower_suffix(path) != ".toml":
             raise ConfigError("unsupported config file format, expected '.toml'")
         try:
             with open(path, "rb") as fh:

@@ -751,6 +751,28 @@ async def test_launch_command_local_script_with_shebang(kind: str, tmp_path):
     assert "not reached" not in outcome.stdout
 
 
+@pytest.mark.parametrize("name", ["script.py", "script.PY"])
+async def test_launch_command_python_script_any_case(name: str, monkeypatch, tmp_path):
+    """A program with the suffix `.py` in any case runs as a Python script."""
+    calls = []
+
+    async def fake_run_python_script(script, args, env, cwd, mp_ctx, run):
+        calls.append((script, args))
+        return ChildOutcome(0, "", "")
+
+    monkeypatch.setattr(command_mod, "_run_python_script", fake_run_python_script)
+    outcome = await launch_command(
+        f"./{name} arg",
+        shell=False,
+        env=dict(os.environ),
+        cwd=Path(tmp_path),
+        mp_ctx=None,
+        run=_make_run(),
+    )
+    assert outcome.returncode == 0
+    assert calls == [(f"./{name}", ["arg"])]
+
+
 async def test_cpu_time_of_a_busy_step(tmp_path):
     """The CPU time of a step that keeps a core busy for half a second is measured."""
     code = (

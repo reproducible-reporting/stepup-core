@@ -178,6 +178,12 @@ Such a check looks only at the arguments themselves,
 e.g. the value of an option or the suffix of a path.
 [`make_path_out()`][stepup.core.path.make_path_out] checks a destination in the same way.
 
+A suffix is recognized in any case, e.g. `scan.PDF` as a PDF file.
+In an API function and in its console script,
+compare a suffix with the result of [`lower_suffix()`][stepup.core.path.lower_suffix],
+and use that result wherever the suffix selects what the step does, e.g. its output format,
+so that the code after the check treats a file in the same way as the check did.
+
 An API function never opens a file passed as an argument to check its contents,
 and never requires such a file to exist.
 The function only plans a step,
@@ -478,6 +484,8 @@ The destination can be three things:
 
 The optional `other_exts` argument lists further extensions a file destination may have,
 so that its extension can select the output format.
+A file destination may write its extension in any case,
+and an output path that equals the input path, ignoring case, is refused.
 `make_path_out()` is the mechanism behind the `dst` argument of [`copy()`][stepup.core.api.copy],
 and it is handy whenever an API function turns one input file into a derived output.
 

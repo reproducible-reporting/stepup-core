@@ -82,6 +82,7 @@ from .path import (
     get_root,
     get_stepup_root,
     is_path_type,
+    lower_suffix,
     make_path_out,
     translate,
     translate_back,
@@ -1885,7 +1886,7 @@ def loadns(
     with subs_env_vars() as subs_env:
         su_paths_variables = [subs_env(path_var) for path_var in paths_variables]
     for path_var in su_paths_variables:
-        if path_var.suffix not in (".json", ".toml", ".yaml", ".yml", ".py"):
+        if lower_suffix(path_var) not in (".json", ".toml", ".yaml", ".yml", ".py"):
             raise StepUpError(f"unsupported variable file format: {path_var}")
     # A file that another step still has to build raises InputNotFoundError here,
     # which defers the step instead of failing it on a missing file below.
@@ -1895,13 +1896,14 @@ def loadns(
     # Build a dictionary of variables
     variables = {}
     for path_var in su_paths_variables:
-        if path_var.suffix == ".json":
+        suffix = lower_suffix(path_var)
+        if suffix == ".json":
             with open(path_var, encoding="utf-8") as fh:
                 variables.update(json.load(fh))
-        elif path_var.suffix == ".toml":
+        elif suffix == ".toml":
             with open(path_var, "rb") as fh:
                 variables.update(tomllib.load(fh))
-        elif path_var.suffix in (".yaml", ".yml"):
+        elif suffix in (".yaml", ".yml"):
             with open(path_var, encoding="utf-8") as fh:
                 variables.update(_import_yaml().safe_load(fh))
         else:
@@ -1960,12 +1962,13 @@ def _dumpns(
         amend(out=su_path)
     if isinstance(data, SimpleNamespace):
         data = vars(data)
-    if su_path.suffix == ".json":
+    suffix = lower_suffix(su_path)
+    if suffix == ".json":
         unstructured = json_converter.unstructure(data)
         with open(su_path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(unstructured, fh, indent=2)
             fh.write("\n")
-    elif su_path.suffix in (".yaml", ".yml"):
+    elif suffix in (".yaml", ".yml"):
         unstructured = get_yaml_converter().unstructure(data)
         with open(su_path, "w", encoding="utf-8", newline="\n") as fh:
             _import_yaml().dump(unstructured, fh)

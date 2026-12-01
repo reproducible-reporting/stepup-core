@@ -65,6 +65,7 @@ def test_render_file_name_shows_up_in_traceback(path_tmp: Path):
     ("mode", "path_out", "latex"),
     [
         ("auto", "report.tex", True),
+        ("auto", "report.TEX", True),
         ("auto", "report.md", False),
         ("plain", "report.tex", False),
         ("latex", "report.md", True),
