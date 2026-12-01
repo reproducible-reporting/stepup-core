@@ -24,6 +24,9 @@ This makes StepUp well suited to workflows that cannot be fully specified before
 such as those that produce scientific publications or datasets.
 <!-- snipwise.md END abstract -->
 
+To try StepUp, follow the [installation instructions](installation.md)
+and the [Getting Started](getting_started/introduction.md) tutorial.
+
 ## In a Nutshell
 
 The following small `plan.py` illustrates a few key features of StepUp:
@@ -74,9 +77,6 @@ Domain-specific features are implemented in extension packages:
 - [StepUp Report](https://reproducible-reporting.github.io/stepup-report/)
   builds scientific documents, such as papers, presentations and theses,
   from LaTeX, Typst and Markdown sources, figures, PDF files and BibTeX databases.
-
-To try StepUp, follow the [installation instructions](installation.md)
-and the [Getting Started](getting_started/introduction.md) tutorial.
 
 ## When to Use StepUp?
 
