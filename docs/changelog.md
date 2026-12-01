@@ -19,231 +19,154 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
+This release gives the API functions and console scripts of StepUp Core and its extensions
+consistent argument checks and error messages,
+and moves the shared test infrastructure of the extensions into `stepup.core.pytest`.
+
 ### Added
 
-- `check_positive_int()`, `check_non_negative_int()` and `check_non_negative_float()`
-  in `stepup.core.extapi` check a numerical argument of an API function or a console script,
-  and reject a boolean or a value of the wrong numerical type with a `StepUpError`.
-- The pytest plugin `stepup.core.pytest` registers the capability markers,
-  such as `requires_symlinks`, and skips a marked test when the capability is missing.
-  They are listed in `CAPABILITY_MARKERS`.
-  The plugin also registers the marker `heavy`, without deselecting the tests that carry it.
-- StepUp Core ships the shell boilerplate of the integration examples, `example.rc`,
-  whose location is `EXAMPLE_RC` in `stepup.core.pytest`.
-  `run_example()` copies this file instead of the `example.rc` of the test suite,
-  so an extension no longer needs a copy of its own.
-  The pytest plugin writes a copy to `tests/examples/example.rc` when that directory exists,
-  for running `main.sh` by hand, which should be listed in `.gitignore`.
-- `EnvVarTests` in `stepup.core.pytest` checks the registry of the environment variables
-  of an extension package, loaded through its `stepup.env_vars` entry point,
-  against the variable names in the source code of the package.
-  `run_stepup_config()` runs `stepup config` without the variables and the config file
-  of the developer, to test how it shows the variables of a package.
-- `symlinks_available()`, `fifo_available()` and `usr_bin_env_available()`
-  in `stepup.core.platform.oscompat`.
-- `ConventionTests` in `stepup.core.pytest` checks the signatures of the functions
-  in the module `api` of a package:
-  the options of `step()` are keyword-only and keep their short names,
-  the keyword-only arguments come in a fixed order,
-  and every other path argument has a name that starts with `path_` or `paths_`.
-  The attributes `api_module`, `api_exceptions` and `api_long_path_names` adapt the test.
-  The conventions are documented in
-  [Signatures of API Functions](extending/api.md#signatures-of-api-functions),
-  together with the standard paragraphs of the docstrings of API functions.
-- The pytest plugin `stepup.core.pytest` provides the fixture `path_tmp`,
-  which is the directory of `tmp_path` as a `Path` of StepUp Core.
-  The fixture of the same name in the `conftest.py` of an extension can be removed.
-- `EXAMPLE_TIMEOUT_MARK` in `stepup.core.pytest` is the timeout of pytest-timeout
-  for a test module of integration examples, to be assigned to `pytestmark`.
-- `record_run()` in `stepup.core.pytest` replaces `run()` in an API module
-  by a function that records each call as a `RunCall`, to test the API functions of a package.
-- `parse_command()` in `stepup.core.pytest` parses the command of a step
-  with the `parse_args()` of its console script,
-  to test that the script accepts the command written by an API function
-  and derives the same arguments from it.
-- `overwrite_expected_requested()` in `stepup.core.pytest`
-  tells whether the environment variable `STEPUP_OVERWRITE_EXPECTED` is set to a true value.
-  `stepup config` lists this variable as one of StepUp Core.
-- `lower_extension()` in `stepup.core.path` returns the extension of a path in lower case,
-  e.g. `.pdf` for `scan.PDF`, so that a file is recognized whatever the case of its extension.
-- `check_extension()` in `stepup.core.path` raises a `PathError`
-  when the extension of a path is not one of the allowed extensions, ignoring case,
-  and returns the extension in lower case.
-  It gives the same check and the same error message
-  in all API functions and console scripts of StepUp Core and its extensions.
-- `make_path_out()` has a keyword-only argument `reject_existing_dir`.
-  When `True`, it raises a `PathError` for a destination without a trailing slash
-  that is an existing directory, and suggests the destination with the slash.
-  A console script sets it, as described in
-  [Command-Line Arguments](extending/console_scripts.md#command-line-arguments).
-- `check_dest_not_input()` in `stepup.core.path` raises a `PathError`
-  when an output file is one of several inputs, compared as in `make_path_out()`.
-  It moved from StepUp Report to Core, so that every API function and console script
-  with more than one input file can use it.
 - `ReportedError` in `stepup.core.exceptions` is the base class of the errors
   that a console script reports as a message without a traceback.
-  The decorator `console_script()` in `stepup.core.extapi` wraps the `main()` of a console script,
-  and turns a `ReportedError` into the message `<prog>: error: <message>` and exit status `1`,
+  The decorator `console_script()` in `stepup.core.extapi` wraps the `main()` of a console script
+  and turns such an error into `<prog>: error: <message>` with exit status `1`,
   unless `STEPUP_DEBUG` is set.
-  `StepUpError` and `ConfigError` are subclasses of `ReportedError`,
+  `StepUpError` and `ConfigError` derive from it,
   and remain a `UsageError` and a `ValueError`.
-  The conventions are documented under [Errors](extending/console_scripts.md#errors).
-- `ConventionTests` in `stepup.core.pytest` checks the `console_scripts` entry points of a package:
-  `main()` is decorated with `console_script()` with the name of the entry point,
-  and the parser of `parse_args()` has the same name as `prog`.
-  The attribute `console_script_exceptions` lists the scripts that are exempt.
-  The checks are documented under
-  [Testing the Conventions](extending/console_scripts.md#testing-the-conventions).
+  See [Errors](extending/console_scripts.md#errors).
+- `check_extension()` and `lower_extension()` in `stepup.core.path`
+  check and return the extension of a path, ignoring its case.
+  `check_extension()` raises a `PathError` that names the argument,
+  so that all API functions and console scripts reject a wrong extension with the same message.
+- `check_dest_not_input()` in `stepup.core.path`, moved from StepUp Report,
+  raises a `PathError` when an output file is one of several inputs.
+  `make_path_out()` has two new keyword-only arguments:
+  `name` is the name of the destination argument in its error messages,
+  and `reject_existing_dir=True` rejects an existing directory without a trailing slash,
+  as described in [Command-Line Arguments](extending/console_scripts.md#command-line-arguments).
+- `stepup.core.extapi` has new helpers for console scripts:
+  `check_input_file()` rejects an input file that does not exist or is not a regular file,
+  `write_step_info()` writes the dependencies of the current step to a step info file,
+  and `check_in_step()` rejects an option that only works in a step.
+  See [The Entry Point Function](extending/console_scripts.md#the-entry-point-function)
+  and [Step Info Files](extending/console_scripts.md#step-info-files).
 - `convert_env_var()` in `stepup.core.extapi` reads and converts an environment variable
-  and raises a `ConfigError` that names the variable when the value is invalid.
-  Like `getenv()`, it makes the variable an environment dependency of the step,
-  unless `do_amend=False` is given.
-  Its use is documented under [Reading a Variable](extending/env_vars.md#reading-a-variable).
-- `non_negative_int()` and `non_negative_float()` in `stepup.core.converters`
-  convert a value that may be zero, as `positive_int()` does for one that may not.
-  `non_negative_float()` also rejects `nan` and infinite values.
-- `write_step_info()` in `stepup.core.extapi` writes the dependencies of the current step
-  to a step info file, for the option `path_info` of an API function,
-  and `check_in_step()` lets a console script refuse such an option before its work starts
-  when it is run by hand.
-  Their use is documented under [Step Info Files](extending/console_scripts.md#step-info-files).
-- `check_input_file()` in `stepup.core.extapi` raises a `PathError`
-  when an input file given on the command line of a console script does not exist
-  or is not a regular file.
-  `sc-render-jinja` checks its template and its variable files with it,
-  so that a wrong path given by hand gives an error message instead of a `FileNotFoundError`.
-  Its use is documented under
-  [The Entry Point Function](extending/console_scripts.md#the-entry-point-function).
+  and raises a `ConfigError` that names the variable when its value is invalid.
+  Like `getenv()`, it amends the step with the variable, unless `do_amend=False` is given.
+  See [Reading a Variable](extending/env_vars.md#reading-a-variable).
+- `check_positive_int()`, `check_non_negative_int()` and `check_non_negative_float()`
+  in `stepup.core.extapi` reject an invalid numerical argument with a `StepUpError`,
+  including a boolean.
+  `non_negative_int()` and `non_negative_float()` in `stepup.core.converters`
+  are the matching converters for settings and environment variables.
+- The pytest plugin `stepup.core.pytest` registers the capability markers
+  of `CAPABILITY_MARKERS`, such as `requires_symlinks`,
+  and skips a marked test when the capability is missing.
+  It also registers the marker `heavy`, without deselecting its tests,
+  and provides the fixture `path_tmp`, which is `tmp_path` as a `Path` of StepUp Core.
+  The new predicates behind the markers are `symlinks_available()`, `fifo_available()`
+  and `usr_bin_env_available()` in `stepup.core.platform.oscompat`.
+- StepUp Core ships the shell boilerplate of the integration examples, `example.rc`,
+  whose location is `EXAMPLE_RC` in `stepup.core.pytest`.
+  `run_example()` uses this file, so an extension no longer needs a copy of its own.
+  For running `main.sh` by hand, the plugin writes a copy to `tests/examples/example.rc`
+  when that directory exists, which should be listed in `.gitignore`.
+  `EXAMPLE_TIMEOUT_MARK` is the timeout of pytest-timeout
+  for a test module of integration examples.
+- `overwrite_expected_requested()` in `stepup.core.pytest`
+  tells whether `STEPUP_OVERWRITE_EXPECTED` is set to a true value.
+  The argument `overwrite_expected` of `run_example()` defaults to `None`,
+  which follows this variable, so a test of an example no longer passes it.
+- `record_run()` and `parse_command()` in `stepup.core.pytest` test the API functions of a package.
+  `record_run()` replaces `run()` in an API module by a function that records each call,
+  and `parse_command()` parses the command of a step with the `parse_args()` of its console script,
+  to test that the script accepts the command and derives the same arguments from it.
+- `ConventionTests` in `stepup.core.pytest` checks two more conventions of a package.
+  The functions in its `api` module keep the options of `step()` keyword-only
+  with their short names, in a fixed order,
+  and give every other path argument a name that starts with `path_` or `paths_`.
+  The `main()` of each `console_scripts` entry point is decorated with `console_script()`,
+  with the name of the entry point, which is also the `prog` of its parser.
+  The attributes `api_module`, `api_exceptions`, `api_long_path_names`
+  and `console_script_exceptions` adapt the checks.
+  See [Signatures of API Functions](extending/api.md#signatures-of-api-functions)
+  and [Testing the Conventions](extending/console_scripts.md#testing-the-conventions).
+- `EnvVarTests` in `stepup.core.pytest` checks the registry of the environment variables
+  of an extension package against the variable names in its source code.
+  `run_stepup_config()` runs `stepup config` without the variables and the config file
+  of the developer.
 
 ### Changed
 
-- The keyword-only arguments of `step()`, `run()`, `call()` and `script()` are reordered
-  to follow the conventions of
-  [Order of the Keyword-Only Arguments](extending/api.md#order-of-the-keyword-only-arguments),
-  which only changes the order in which the reference documents them:
-  `shell` and `env_overrides` of `step()`, `shell` of `run()` and `args_file` of `call()`
-  come before `need`, `optional` or `planning`,
-  and `step_info` of `script()` comes after `workdir`.
-  Calls in a `plan.py` are not affected, and existing steps do not run again.
-- The converters in `stepup.core.converters` describe an invalid value
-  as e.g. `must be a boolean, got 'maybe'`,
-  to which `stepup config` and `convert_env_var()` prepend the name of the variable.
 - **Breaking:** The argument `declare` of `is_offline()` is renamed to `do_amend`,
   the name that `loadns()` and `dumpns()` use for an argument that amends the current step.
-- `loadns()`, `dumpns()` and `call()` raise a `PathError` for a file with an unsupported extension,
-  with the message of `check_extension()`.
-  `PathError` is a subclass of `StepUpError`, which they raised before.
-  `dumpns()` and `call()` check the extension before they amend the step.
-- **Breaking:** `render_jinja()` raises a `StepUpError` instead of a `TypeError`
-  when the template or the destination is not a path,
-  or when a variables argument is neither a path nor a dictionary.
-  So do `step()` and `run()` when `resources` is not a dict, a string or `None`.
-  Like any `UsageError`, these errors are reported without a traceback.
-  The rule that API functions follow is documented under
-  [Checking Arguments](extending/api.md#checking-arguments).
-- The argument `overwrite_expected` of `run_example()` in `stepup.core.pytest`
-  defaults to `None`, which follows `STEPUP_OVERWRITE_EXPECTED`,
-  so a test of an example no longer passes it.
-- The error of `make_path_out()` for an output path with an unsupported extension
-  lists all allowed extensions, marking `ext` as the default, instead of only `ext`.
-- The errors of `make_path_out()` name the argument of the destination,
-  given by its new keyword-only argument `name`, which defaults to `dest`,
-  and are phrased like those of `check_extension()`,
-  e.g. "`dest` must have the extension `.pdf`, got out.txt."
-  The errors of `copy()` name `dst`.
+- **Breaking:** An API function raises a `StepUpError` instead of a `TypeError`
+  for an argument of the wrong type,
+  e.g. a template of `render_jinja()` that is not a path,
+  or a `resources` of `step()` that is not a dict, a string or `None`.
+  Like any `UsageError`, it is reported without a traceback.
+  The deprecated `driver()` in `stepup.core.script` also raises a `StepUpError`
+  for a mistake in the script that it runs,
+  instead of a `TypeError`, `ValueError` or `RuntimeError`.
+  See [Checking Arguments](extending/api.md#checking-arguments).
+- **Breaking:** `ToolError` is a subclass of `ReportedError` instead of `UsageError`,
+  because it is not caused by the code of a workflow.
+  `stepup` reports every `ReportedError` of a subcommand as a short message.
+  Code that catches `UsageError` to handle a `ToolError` must catch `ToolError` instead.
+- **Breaking:** `script()` raises a `PathError`
+  when `step_info` does not have the extension `.json`.
+- Error messages about an invalid argument have the form "`name` must ..., got VALUE.",
+  e.g. "`duration` must be a finite non-negative number, got -1.0."
+  The converters in `stepup.core.converters` leave out the name,
+  e.g. "must be a boolean, got 'maybe'",
+  because `stepup config` and `convert_env_var()` put the name of the variable in front.
+  The errors of `make_path_out()` name the destination argument, e.g. `dst` for `copy()`,
+  and list all allowed extensions.
   Update code that matches the text of these messages.
+- A cyclic dependency is reported with the two nodes of the rejected relation,
+  e.g. "Cyclic dependency: file:out.txt cannot depend on step:./work.py,
+  which already depends on file:out.txt."
+- `run_subprocess()` in `stepup.core.extapi` raises a `ProgramFailedError`
+  for a program that fails, when `check=True`,
+  and a `ProgramNotFoundError` for a program that cannot be started,
+  with a short message such as "typst failed with exit status 1."
+  Both derive from `ReportedError`, so a console script reports them without a traceback,
+  and remain a `subprocess.CalledProcessError` and a `FileNotFoundError`, respectively.
+- A malformed glob pattern, e.g. an empty pattern or a wildcard `${*}` without a name,
+  raises a `StepUpError` instead of a `ValueError`.
+  So do `NamedGlob.single()` and `NamedGlobMatch.single`
+  when there is not exactly one match.
+- `apply_affixes()` in `stepup.core.path` raises a `ValueError` instead of a `PathError`
+  for an invalid `leading` or `trailing` argument.
 - StepUp Core recognizes the extension of a file in any case, e.g. `vars.JSON` as a JSON file.
   This holds for `loadns()`, `dumpns()`, the mode `auto` of `render_jinja()`,
   a step whose program is a Python script, e.g. `./script.PY`,
   and a destination file of `make_path_out()`, e.g. `out.PDF` for the extension `.pdf`.
-- `make_path_out()` refuses an output path that equals the input path
+- `loadns()`, `dumpns()` and `call()` raise a `PathError` for a file with an unsupported extension,
+  which is a subclass of the `StepUpError` they raised before.
+  `dumpns()` and `call()` check the extension before they amend the step.
+- `make_path_out()`, and therefore `copy()`, refuses an output path that equals the input path
   after normalization and ignoring case, e.g. `copy("Notes.txt", "notes.txt")`,
-  also on Linux, where these are two different files.
-  Such paths are the same file on the default file systems of macOS and Windows,
-  and the step would overwrite its own input there.
-- The last positional argument of `sc-render-jinja` is an output destination, `dest`,
-  with the same meaning as in [`render_jinja()`][stepup.core.api.render_jinja]:
-  a directory (with a trailing slash) or a file.
-  An output file is given as before.
-  `sc-render-jinja` stops with an error when the destination is an existing directory
-  without a trailing slash, or when the output file would be the template itself,
-  which it used to overwrite.
-  Its `--help` lists the variable files as `variables` instead of `paths_variables`.
-- The `--help` of `sc-render-jinja` describes the three values of `--mode`,
-  and says that `--json` holds the dictionary arguments of `render_jinja()`.
-  The docstring of `render_jinja()` says that `mode="auto"` selects `latex`
-  for an output file with the extension `.tex`.
-- `sc-render-jinja` reports a value of `--json` that is not a JSON object as a usage error
-  instead of a traceback.
-  The namespace of its `parse_args()` holds the loaded dictionary in `json`.
-- `sc-render-jinja` reports a `StepUpError` or a `ConfigError` as a message without a traceback,
-  e.g. for an undefined environment variable in the path of a variables file,
+  also on Linux, because such paths are the same file on macOS and Windows.
+- `render_jinja()` rejects more mistakes when it is called,
+  instead of defining a step that fails later:
+  a variables file with an unsupported extension,
+  an output that is one of the variables files,
+  and a variables dictionary with a key that is not a string
+  or a value that cannot be serialized to JSON.
+  It accepts a template without variables, e.g. `render_jinja("t.txt", "o.txt")`.
+- `sc-render-jinja` matches `render_jinja()`:
+  its last positional argument is a destination, `dest`,
+  which is a directory with a trailing slash or a file.
+  It stops with an error message for an existing directory without a trailing slash,
+  for a missing template or variables file,
+  for a value of `--json` that is not a JSON object,
+  and for an output that is the template or a variables file, which it used to overwrite.
+  Like other console scripts, it reports such errors without a traceback,
   also when it is run by hand.
-- `render_jinja()` raises a `PathError` when a variables file has an unsupported extension,
-  instead of defining a step that fails when it runs.
-  `sc-render-jinja` checks the extensions before it reads any variables file,
-  and its message names the positional argument `variables`.
-- `render_jinja()` raises a `PathError` when the output is one of the variables files,
-  e.g. `render_jinja("tpl.txt", "vars.json", "vars.json")`,
-  instead of defining a step that is refused later with a `CyclicError`.
-  `sc-render-jinja` refuses such an output too, instead of overwriting the variables file.
-- `render_jinja()` raises a `StepUpError` when a variables dictionary has a key
-  that is not a string, or a value that cannot be serialized to JSON.
-  It used to write such a key as a string, e.g. `{1: 2}` as `{"1": 2}`,
-  and to raise the `TypeError` of `json.dumps()`, which was reported with a traceback.
-- `render_jinja()` accepts a template without variables, e.g. `render_jinja("t.txt", "o.txt")`,
-  as `sc-render-jinja` already did.
-  It used to raise a `TypeError` for two positional arguments,
-  and a `StepUpError` when all variables arguments were empty dictionaries.
-- **Breaking:** The deprecated `driver()` in `stepup.core.script` raises a `StepUpError`
-  for a mistake in the script that it runs,
-  e.g. an `info` that is not callable or an `inp` that is not a list of strings.
-  It raised a `TypeError`, `ValueError` or `RuntimeError` before.
-- A malformed named glob pattern, e.g. an empty pattern or a wildcard `${*}` without a name,
-  raises a `StepUpError` instead of a `ValueError`, also in `glob()` and `static()`.
-  So do `single()` of `NamedGlob` and `single` of `NamedGlobMatch`
-  when there is not exactly one match,
-  with a message that names the pattern or the matching files, respectively.
-  `StepUpError` is a subclass of `ValueError`.
-  Like any `UsageError`, these errors are reported without a traceback.
-- **Breaking:** `ToolError` is a subclass of `ReportedError` instead of `UsageError`,
-  because it is not caused by the code of a workflow.
-  `stepup` reports every `ReportedError` of a subcommand as a short message, like a `UsageError`.
-  Code that catches `UsageError` to handle a `ToolError` must catch `ToolError` instead.
-- A cyclic dependency is reported with the two nodes of the rejected relation,
-  e.g. "Cyclic dependency: file:out.txt cannot depend on step:./work.py,
-  which already depends on file:out.txt.",
-  for a step that declares `out.txt` as both an input and an output.
-- `load_step_info()` tells to write the file with `dump_step_info()`
-  when it finds `abs_workdir` or `is_abs` in a step info file.
-- `apply_affixes()` in `stepup.core.path` raises a `ValueError` instead of a `PathError`
-  for an invalid `leading` or `trailing` argument.
-- A few checks of the workflow graph that no call of an API function can fail
-  raise a `ConsistencyError` instead of a `GraphError`,
-  e.g. for a `release()` without a matching `hold()`, so that their traceback is kept.
-- Error messages write the name of an argument in backticks,
-  e.g. "`optional` and `planning` are mutually exclusive",
-  and some of them now quote the offending value.
-  A message about an invalid argument of an API function has the form
-  "`name` must ..., got VALUE.",
-  e.g. "`duration` must be a finite non-negative number, got -1.0."
-  Update code that matches the text of these messages.
-- **Breaking:** `script()` raises a `PathError`
-  when `step_info` does not have the extension `.json`.
-  "Checking Arguments" in the guide for API functions of extensions
-  asks to check the extension of every path argument whose format is known,
-  also when a step would not fail on a file with another extension.
-- `run_subprocess()` in `stepup.core.extapi` raises a `ProgramFailedError`
-  for a program that fails, when `check=True`,
-  with a message such as "typst failed with exit status 1.",
-  and a `ProgramNotFoundError` for a program that is not found,
-  with a message such as "Cannot start typst: No such file or directory."
-  Both classes are new in `stepup.core.exceptions` and derive from `ReportedError`,
-  so a console script reports them as a message without a traceback.
-  They remain a `subprocess.CalledProcessError` and a `FileNotFoundError`, respectively,
-  so existing `except` clauses keep catching them.
-  A missing working directory still raises a plain `FileNotFoundError`,
-  because it points at a bug in the caller.
+- The keyword-only arguments of `step()`, `run()`, `call()` and `script()` are reordered
+  to follow the conventions of
+  [Order of the Keyword-Only Arguments](extending/api.md#order-of-the-keyword-only-arguments).
+  Calls in a `plan.py` are not affected.
 
 ### Removed
 
@@ -267,22 +190,16 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   unless `do_amend=False`.
 - `get_info()` outside a step raises a `StepUpError` with a clear message,
   instead of a `TypeError` about unpacking `None`.
-- Declaring an output or volatile file no longer slows down sharply
-  when more than about 500 glob patterns are registered.
-  The regexes of the patterns were recompiled on every declaration,
-  because there were more of them than the cache of Python's `re` module can hold.
-- Registering a glob pattern is about ten times faster when many outputs are declared,
-  because SQLite prefilters the outputs that the pattern could match.
-- Declaring an output and processing a file system event are several times faster
-  when many glob patterns are registered,
-  because SQLite prefilters the patterns that could match the path.
+- Declaring outputs, registering glob patterns and processing file system events
+  are several times faster in workflows with many outputs or glob patterns,
+  because SQLite prefilters the candidate matches.
+  Beyond about 500 glob patterns, declaring an output no longer slows down sharply,
+  which happened because the cache of Python's `re` module could not hold all their regexes.
 - A bracket wildcard in a glob pattern, such as `[!a]` or `[+-0]`, no longer matches `/`.
-- A `[` in a glob pattern only starts a bracket wildcard
-  when the next `]` is in the same path component,
+  A `[` only starts a bracket wildcard when the next `]` is in the same path component,
   with at least one character in between, not counting the `!` of a negation.
-  Otherwise, the `[` and `]` are literal characters.
-  Patterns such as `odd[]` or `a[b/c]d` failed with an invalid regular expression,
-  or matched the wrong paths, and now match these characters literally.
+  Otherwise, `[` and `]` are literal characters, e.g. in `odd[]` or `a[b/c]d`,
+  which failed with an invalid regular expression or matched the wrong paths.
   A bracket wildcard with an invalid range, such as `[z-a]`, raises a `StepUpError`.
 
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
