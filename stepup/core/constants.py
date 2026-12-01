@@ -5,6 +5,7 @@
 from .path import Path
 
 __all__ = (
+    "DEFAULT_RENDER_JINJA_MODE",
     "DIRECTOR_LOG",
     "DIRECTOR_LOG_DESCRIPTION",
     "DIRECTOR_LOG_PID_PREFIX",
@@ -58,6 +59,8 @@ DIRECTOR_SOCKET_SENTINEL = "_invalid_socket_for_director_process_"
 # The delimiter styles supported by the `render-jinja` console script,
 # in the order in which they are shown to the user.
 RENDER_JINJA_MODES = ("auto", "plain", "latex")
+# The delimiter style when none is given.
+DEFAULT_RENDER_JINJA_MODE = "auto"
 
 # Seconds over which updates of the progress display are coalesced.
 PROGRESS_REFRESH_DELAY = 0.3

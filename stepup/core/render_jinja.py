@@ -15,7 +15,7 @@ from typing import Any
 import jinja2
 
 from .api import amend, loadns
-from .constants import RENDER_JINJA_MODES
+from .constants import DEFAULT_RENDER_JINJA_MODE, RENDER_JINJA_MODES
 from .exceptions import PathError
 from .extapi import get_local_import_paths
 from .path import Path, StrPath, coerce_str, lower_suffix, make_path_out, to_slash
@@ -73,7 +73,7 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--mode",
         choices=RENDER_JINJA_MODES,
         help="The delimiter style to use.",
-        default="auto",
+        default=DEFAULT_RENDER_JINJA_MODE,
     )
     parser.add_argument(
         "--json",

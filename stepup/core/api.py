@@ -54,6 +54,7 @@ import attrs
 
 from .cattrs import get_yaml_converter, json_converter
 from .constants import (
+    DEFAULT_RENDER_JINJA_MODE,
     DIRECTOR_LOG_DESCRIPTION,
     DIRECTOR_SOCKET_SENTINEL,
     RENDER_JINJA_MODES,
@@ -1990,7 +1991,7 @@ def _import_yaml() -> ModuleType:
 
 def render_jinja(
     *args: StrPath | dict[str, Any],
-    mode: str = "auto",
+    mode: str = DEFAULT_RENDER_JINJA_MODE,
     optional: bool = False,
     resources: dict[str, int] | str | None = None,
     duration: float | None = None,
@@ -2084,7 +2085,7 @@ def render_jinja(
 
     # Create the command
     parts = ["sc-render-jinja", shq(paths_inp), shq(path_out)]
-    if mode != "auto":
+    if mode != DEFAULT_RENDER_JINJA_MODE:
         parts.append(f"--mode={mode}")
     if len(variables) > 0:
         parts.append(f"--json={shlex.quote(json.dumps(variables))}")
