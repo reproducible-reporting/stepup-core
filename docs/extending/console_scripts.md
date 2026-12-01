@@ -70,7 +70,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "dest",
         nargs="?",
-        help="Output destination: omitted, a directory (with a trailing slash) or a file.",
+        help="Output destination: omitted, a directory with a trailing slash, or a file.",
     )
     args = parser.parse_args(argv)
     try:

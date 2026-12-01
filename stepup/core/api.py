@@ -2012,8 +2012,8 @@ def render_jinja(
           Variables in dictionaries take precedence over variables from files.
           When multiple dictionaries are given, later ones take precedence.
 
-        The very last argument is an output destination:
-        a directory (with a trailing slash) or a file.
+        The very last argument is the output destination:
+        a directory with a trailing slash, or a file.
         In a directory, the output file has the name of the template.
     mode
         The format of the Jinja placeholders:
