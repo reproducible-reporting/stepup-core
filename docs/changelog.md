@@ -273,6 +273,9 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   because there were more of them than the cache of Python's `re` module can hold.
 - Registering a glob pattern is about ten times faster when many outputs are declared,
   because SQLite prefilters the outputs that the pattern could match.
+- Declaring an output and processing a file system event are several times faster
+  when many glob patterns are registered,
+  because SQLite prefilters the patterns that could match the path.
 
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
 

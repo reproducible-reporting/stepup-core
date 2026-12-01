@@ -1129,6 +1129,14 @@ class Workflow(Trellis):
             (StepState.SUCCEEDED.value,),
         )
 
+        # nglob_sqlglob (see STEP_SCHEMA) is a temp table, empty on every fresh connection.
+        # Its entries never become wrong, so INSERT OR IGNORE keeps this idempotent.
+        patterns = self.db.execute("SELECT DISTINCT pattern FROM nglob").fetchall()
+        self.db.executemany(
+            "INSERT OR IGNORE INTO nglob_sqlglob(pattern, sqlglob) VALUES (?, ?)",
+            ((pattern, convert_nglob_to_sqlite_glob(pattern)) for (pattern,) in patterns),
+        )
+
     def _check_consistency(self):
         """Check whether the initial graph satisfies all constraints."""
         strict = is_debug()
@@ -2553,26 +2561,40 @@ class Workflow(Trellis):
             for node_i, label, name, value in self.db.execute(sql)
         ]
 
-    def _attached_nglobs(self) -> Iterator[tuple[str, str, re.Pattern[str]]]:
-        """Iterate over the patterns registered by all attached steps, as compiled regexes.
+    def _attached_nglobs_matching(self, path: str) -> Iterator[tuple[int, str, str]]:
+        """Iterate over the patterns of all attached steps that match `path`.
 
         Unlike `nglob_registrations`, this does not deserialize the recorded matches.
 
+        Parameters
+        ----------
+        path
+            The path to test against every registered pattern.
+
         Yields
         ------
+        nglob_i
+            The row identifier in the `nglob` table, in increasing order.
         step_label
             The label of the step that registered the pattern.
         pattern
             The glob pattern, as registered.
-        regex
-            The compiled regex that matches the paths the pattern selects.
         """
+        # SQLite's GLOB is a cheap prefilter, which may let through more patterns than the regex.
+        # The IN subquery is evaluated once per query, after which nglob is scanned in row order.
+        # As of SQLite 3.54.1, a join with nglob_sqlglob was measured to be slower:
+        # driven from nglob, it looks up a text key per row,
+        # and driven from nglob_sqlglob, it builds an automatic index on nglob
+        # whenever the path passes the prefilter.
         sql = (
-            "SELECT node.label, nglob.pattern, nglob.regex FROM nglob "
-            "JOIN node ON node.i = nglob.node WHERE NOT node.detached"
+            "SELECT nglob.i, node.label, nglob.pattern, nglob.regex FROM nglob "
+            "JOIN node ON node.i = nglob.node "
+            "WHERE nglob.pattern IN (SELECT pattern FROM nglob_sqlglob WHERE ? GLOB sqlglob) "
+            "AND NOT node.detached ORDER BY nglob.i"
         )
-        for step_label, pattern, regex in self.db.execute(sql):
-            yield step_label, pattern, _compile_regex(regex)
+        for nglob_i, step_label, pattern, regex in self.db.execute(sql, (path,)):
+            if _compile_regex(regex).fullmatch(path):
+                yield nglob_i, step_label, pattern
 
     def matches_any_glob(self, path: str) -> bool:
         """Test whether any registered glob pattern matches `path`.
@@ -2582,7 +2604,7 @@ class Workflow(Trellis):
         so the pattern itself is the only record that the path is interesting.
         Only the stored regexes are consulted, so no match set has to be deserialized.
         """
-        return any(regex.fullmatch(path) for _, _, regex in self._attached_nglobs())
+        return next(self._attached_nglobs_matching(path), None) is not None
 
     def register_nglob(self, step: Step, ng: NamedGlob) -> None:
         """Register a glob pattern used by a step and validate its matches.
@@ -2709,15 +2731,19 @@ class Workflow(Trellis):
         product_paths
             The output and volatile paths the step is about to declare.
         """
-        if not product_paths:
-            return
-        sorted_paths = sorted(product_paths)
-        for glob_step_label, pattern, regex in self._attached_nglobs():
-            for path in sorted_paths:
-                if regex.fullmatch(path):
-                    raise GraphError(
-                        _glob_product_message(pattern, glob_step_label, path, step_label)
-                    )
+        # Report the first pattern in row order, and its first matching path in sorted order,
+        # so the error does not depend on the order of `product_paths`.
+        first = min(
+            (
+                (nglob_i, path, glob_step_label, pattern)
+                for path in product_paths
+                for nglob_i, glob_step_label, pattern in self._attached_nglobs_matching(path)
+            ),
+            default=None,
+        )
+        if first is not None:
+            _nglob_i, path, glob_step_label, pattern = first
+            raise GraphError(_glob_product_message(pattern, glob_step_label, path, step_label))
 
     def find_glob_violations(self) -> list[GlobViolation]:
         """Find recorded glob matches that no static declaration justifies.

@@ -13,7 +13,7 @@ from ..cattrs import json_converter
 from ..enums import FILE_STATES_BY_ROLE, FileRole, FileState, Need, StepState
 from ..exceptions import ConsistencyError
 from ..hash import FileHash, StepHash, fmt_full_digest
-from ..nglob import NamedGlob, convert_nglob_to_regex
+from ..nglob import NamedGlob, convert_nglob_to_regex, convert_nglob_to_sqlite_glob
 from ..path import Path
 from ..utils import truncate_output
 from .file import File
@@ -404,6 +404,19 @@ CREATE TABLE IF NOT EXISTS nglob (
     FOREIGN KEY (node) REFERENCES node(i) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS nglob_node ON nglob(node);
+
+-- The pattern for SQLite's GLOB operator of every registered nglob pattern,
+-- see convert_nglob_to_sqlite_glob, so that SQLite can prefilter the patterns
+-- before Python tests the exact regex.
+-- It is keyed by pattern, not by nglob row, because sqlglob is a function of pattern alone.
+-- An entry therefore never becomes wrong and needs no invalidation:
+-- an entry whose nglob rows are gone matches no row in a join with nglob.
+-- It is a temp table, so it is not part of the stored schema,
+-- and Workflow._rebuild_temp_tables() seeds it from the existing nglob rows.
+CREATE TEMP TABLE IF NOT EXISTS nglob_sqlglob (
+    pattern TEXT PRIMARY KEY,
+    sqlglob TEXT NOT NULL
+) WITHOUT ROWID;
 
 -- Marks which dependency rows were dynamic (discovered while the step ran) rather than
 -- declared upfront, so reset_for_rerun() knows which sources/sinks to drop between runs.
@@ -1512,6 +1525,10 @@ class Step(Node):
             json.dumps(json_converter.unstructure(ng)),
         )
         self.db.execute("INSERT INTO nglob(node, pattern, regex, data) VALUES (?, ?, ?, ?)", data)
+        self.db.execute(
+            "INSERT OR IGNORE INTO nglob_sqlglob(pattern, sqlglob) VALUES (?, ?)",
+            (ng.pattern, convert_nglob_to_sqlite_glob(ng.pattern)),
+        )
 
     #
     # Respond to graph modifications by flagging the necessary _check_* fields.

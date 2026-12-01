@@ -1906,6 +1906,37 @@ async def test_define_step_output_matching_glob_raises_many_patterns(wfp: Workfl
         assert wfp.find(Step, "touch sub599/out.txt") is None
 
 
+async def test_define_step_output_matching_glob_reports_first_pair(wfp: Workflow):
+    """The error names the first registered pattern and its first matching path in sorted order."""
+    async with wfp.db:
+        plan = wfp.find(Step, "./plan.py")
+        wfp.register_nglob(plan, NamedGlob("b*.txt"))
+        wfp.register_nglob(plan, NamedGlob("*.txt"))
+        with pytest.raises(GraphError, match=r"Glob pattern \(b\*\.txt\) .* matches \(bx\.txt\)"):
+            wfp.define_step(plan, "touch", out_paths=["c.txt", "by.txt", "a.txt", "bx.txt"])
+
+
+async def test_glob_checks_after_reopen(path_tmp: Path):
+    """The patterns registered before a restart are still checked after it."""
+    path_db = path_tmp / "graph.db"
+    with DBSession.open(path_db) as db:
+        workflow = Workflow(db, dir_queue=None)
+        await workflow.initialize()
+        async with db:
+            workflow.define_step(workflow.root, "./plan.py", need=Need.PLAN)
+            plan = workflow.find(Step, "./plan.py")
+            workflow.register_nglob(plan, NamedGlob("sub/*.txt"))
+    with DBSession.open(path_db) as db:
+        workflow = Workflow(db, dir_queue=None)
+        await workflow.initialize()
+        async with db:
+            plan = workflow.find(Step, "./plan.py")
+            assert workflow.matches_any_glob("sub/out.txt")
+            assert not workflow.matches_any_glob("other/out.txt")
+            with pytest.raises(GraphError, match=r"Glob pattern \(sub/\*\.txt\)"):
+                workflow.define_step(plan, "touch", out_paths=["sub/out.txt"])
+
+
 async def test_amend_step_output_matching_glob_raises(wfp: Workflow):
     async with wfp.db:
         plan = wfp.find(Step, "./plan.py")
