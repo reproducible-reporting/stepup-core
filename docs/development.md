@@ -1,6 +1,6 @@
 ---
 description: >-
-  Set up a StepUp Core development environment with uv, direnv and pre-commit,
+  Set up a StepUp Core development environment with uv, direnv and prek,
   and find out how to run the tests and build the documentation.
 ---
 
@@ -28,11 +28,13 @@ using the following commands:
 git clone git@github.com:reproducible-reporting/stepup-core.git
 cd stepup-core
 uv sync --extra dev
-pre-commit install
+uv run prek install
 ```
 
 `uv sync` creates a virtual environment in `.venv`
 and installs StepUp Core in editable mode together with its development dependencies.
+`prek install` registers the hooks of `.pre-commit-config.yaml` as a Git pre-commit hook.
+Run all hooks on the whole repository with `prek run --all-files`.
 
 Put the following lines in `.envrc`:
 

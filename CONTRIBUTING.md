@@ -17,14 +17,14 @@ and a minimal example that reproduces the problem.
 
 The [developer guide](https://reproducible-reporting.github.io/stepup-core/development/)
 explains how to install the development environment with
-[uv](https://docs.astral.sh/uv/) and [pre-commit](https://pre-commit.com/),
+[uv](https://docs.astral.sh/uv/) and [prek](https://prek.j178.dev/),
 how to run the tests, and how to build the documentation locally.
 
 ## Making Changes
 
 - Discuss larger changes in an issue before you start working on them,
   so that you do not invest time in an approach that turns out not to fit.
-- Install the pre-commit hooks with `pre-commit install`.
+- Install the pre-commit hooks with `prek install`.
   They format and lint every commit,
   and the same checks run in continuous integration.
 - Add tests for the behaviour you change, and make sure `pytest` passes.

@@ -57,11 +57,12 @@ so a renamed or added subcommand is invisible until the environment is synced.
 
 ### Linting
 
-Pre-commit hooks run `ruff format` and `ruff check` automatically on commit.
-After making code changes, run all pre-commit checks before considering the work done:
+Pre-commit hooks, managed with [prek](https://prek.j178.dev/),
+run `ruff format` and `ruff check` automatically on commit.
+After making code changes, run all hooks before considering the work done:
 
 ```bash
-pre-commit run --all
+prek run --all-files
 ```
 
 ### Tests

@@ -85,6 +85,7 @@ watchfiles = [
 dev = [
     "stepup[tests,examples,watchfiles]",
     "mkdocstrings-python",
+    "prek",
     "reuse",
     "snipwise<2.0a0",
     "yappi",
