@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 """Utilities for testing with pytest."""
 
+import argparse
 import ast
 import asyncio
 import difflib
@@ -68,6 +69,7 @@ __all__ = (
     "mask_reporter_output",
     "normalize_reporter_output",
     "overwrite_expected_requested",
+    "parse_command",
     "record_run",
     "remove_digests",
     "remove_hashes",
@@ -921,6 +923,67 @@ def record_run(monkeypatch: pytest.MonkeyPatch, module: str | types.ModuleType) 
 
     monkeypatch.setattr(module, "run", fake_run)
     return calls
+
+
+def parse_command(command: str | RunCall) -> argparse.Namespace:
+    """Parse the command of a step with the `parse_args()` of its console script.
+
+    This tests that the console script accepts the command that an API function writes,
+    and that it derives the same arguments from it as the API function,
+    without running the console script:
+
+    ```python
+    def test_spam_round_trip(run_calls: list[RunCall]):
+        spam("eggs.txt", "out/")
+        assert parse_command(run_calls[0]).path_out == "out/eggs.txt"
+    ```
+
+    The first word of the command must be the name of a console script,
+    whose module must have a function `parse_args(argv)`, as described in
+    [The Entry Point Function](../extending/console_scripts.md#the-entry-point-function).
+    The command is split into words as a POSIX shell would do it,
+    which undoes the quoting of `shq()`.
+    Shell syntax other than quotes, such as variables or redirections, is not supported.
+
+    Parameters
+    ----------
+    command
+        The command, or a `RunCall` recorded by `record_run()`, whose command is used.
+
+    Returns
+    -------
+    args
+        The result of `parse_args()`.
+
+    Raises
+    ------
+    TypeError
+        When the command is not a string.
+    ValueError
+        When the first word of the command is not the name of an installed console script.
+    AssertionError
+        When `parse_args()` rejects the command.
+        Its error message is in the captured standard error.
+    """
+    if isinstance(command, RunCall):
+        command = command.command
+    if not isinstance(command, str):
+        raise TypeError(f"The command must be a string, got {command!r}.")
+    words = shlex.split(command)
+    if len(words) == 0:
+        raise ValueError("The command is empty.")
+    name = words[0]
+    entry_points = importlib.metadata.entry_points(group="console_scripts", name=name)
+    if len(entry_points) == 0:
+        raise ValueError(f"{name} is not the name of an installed console script: {command}")
+    (entry_point,) = entry_points
+    parse_args = importlib.import_module(entry_point.module).parse_args
+    try:
+        return parse_args(words[1:])
+    except SystemExit as exc:
+        raise AssertionError(
+            f"The parser of {name} rejects the command (exit code {exc.code}): {command}"
+        ) from exc
 
 
 @functools.cache

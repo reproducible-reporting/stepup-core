@@ -52,6 +52,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   for a test module of integration examples, to be assigned to `pytestmark`.
 - `record_run()` in `stepup.core.pytest` replaces `run()` in an API module
   by a function that records each call as a `RunCall`, to test the API functions of a package.
+- `parse_command()` in `stepup.core.pytest` parses the command of a step
+  with the `parse_args()` of its console script,
+  to test that the script accepts the command written by an API function
+  and derives the same arguments from it.
 - `overwrite_expected_requested()` in `stepup.core.pytest`
   tells whether the environment variable `STEPUP_OVERWRITE_EXPECTED` is set to a true value.
   `stepup config` lists this variable as one of StepUp Core.

@@ -129,7 +129,8 @@ but not to a file that the script amends as an input,
 because such a file may not exist yet when the step starts.
 Like `check_in_step()` in [Step Info Files](#step-info-files),
 the check is not part of `parse_args()`,
-so that tests can parse the command of a step without creating its input files.
+so that tests can parse the command of a step without creating its input files,
+e.g. with [`parse_command()`][stepup.core.pytest.parse_command].
 
 The return value of `main()` becomes the exit status of the step,
 where `None` means success:

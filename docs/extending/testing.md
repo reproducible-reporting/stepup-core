@@ -81,6 +81,8 @@ holds test utilities that extension packages can reuse:
   see [below](#environment-variables).
 - [`record_run()`][stepup.core.pytest.record_run]
   records what the API functions of a package pass to `run()`,
+  and [`parse_command()`][stepup.core.pytest.parse_command]
+  parses such a command with the parser of its console script,
   see [below](#api-functions).
 
 The plugin also provides the fixture `path_tmp`,
@@ -433,6 +435,29 @@ def test_spam(run_calls: list[RunCall]):
 
 The replacement of `run()` returns the `RunCall` it records, in place of a `StepInfo`,
 so a test can check that the API function returns the result of `run()`.
+
+A command that is only compared as a string can still be wrong for the console script,
+e.g. because of a missing option, a quoting error or a check that only the script performs.
+[`parse_command()`][stepup.core.pytest.parse_command]
+finds the console script named by the first word of the command,
+and returns what the `parse_args()` of its module makes of the remaining words.
+A test can then check that the script derives the same arguments as the API function:
+
+```python
+from stepup.core.pytest import parse_command
+
+
+def test_spam_round_trip(run_calls: list[RunCall]):
+    spam("eggs.txt", "out/")
+    args = parse_command(run_calls[0])
+    assert args.path_spam == "eggs.txt"
+    assert args.path_out == run_calls[0].kwargs["out"] == "out/eggs.txt"
+```
+
+This works because `parse_args()` does not check that the input files exist,
+as explained in [The Entry Point Function](console_scripts.md#the-entry-point-function).
+When the parser rejects the command, `parse_command()` raises an `AssertionError`,
+and its message from `parser.error()` is in the captured standard error.
 
 ## The Shell Boilerplate of the Examples
 

@@ -32,6 +32,7 @@ from stepup.core.pytest import (
     mask_file_modes,
     normalize_reporter_output,
     overwrite_expected_requested,
+    parse_command,
     record_run,
     remove_digests,
     run_stepup_config,
@@ -269,6 +270,39 @@ def test_record_run(monkeypatch, fake_api_module: types.ModuleType, by_name: boo
 def test_record_run_without_run(monkeypatch):
     with pytest.raises(AttributeError):
         record_run(monkeypatch, types.ModuleType("fake_api"))
+
+
+def test_parse_command():
+    args = parse_command("sc-render-jinja 'my template.txt' vars.json out/ --json='{\"a\": 1}'")
+    assert args.template == "my template.txt"
+    assert args.variables == ["vars.json"]
+    assert args.path_out == "out/my template.txt"
+    assert args.json == '{"a": 1}'
+
+
+def test_parse_command_run_call():
+    args = parse_command(RunCall("sc-render-jinja t.txt o.txt", {"inp": ["t.txt"]}))
+    assert args.template == "t.txt"
+    assert args.path_out == "o.txt"
+
+
+def test_parse_command_rejected(capsys):
+    with pytest.raises(AssertionError, match="The parser of sc-render-jinja rejects the command"):
+        parse_command("sc-render-jinja t.txt v.csv o.txt")
+    assert "`variables` must have the extension" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("command", "exception"),
+    [
+        ("", ValueError),
+        ("no-such-console-script t.txt", ValueError),
+        (lambda: "sc-render-jinja t.txt o.txt", TypeError),
+    ],
+)
+def test_parse_command_invalid(command, exception):
+    with pytest.raises(exception):
+        parse_command(command)
 
 
 def test_select_output_rule():

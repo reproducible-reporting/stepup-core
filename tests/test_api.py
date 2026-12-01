@@ -3,6 +3,7 @@
 """Tests for stepup.core.api."""
 
 import contextlib
+import json
 import logging
 import os
 import pathlib
@@ -47,6 +48,7 @@ from stepup.core.exceptions import (
 )
 from stepup.core.nglob import NamedGlob
 from stepup.core.path import Path, make_path_out
+from stepup.core.pytest import parse_command
 from stepup.core.rpc.client import DummySyncRPCClient
 from stepup.core.stepinfo import StepInfo
 
@@ -444,6 +446,10 @@ def test_render_jinja_without_variables(captured_step_kwargs, args):
     render_jinja(*args)
     assert captured_step_kwargs[-1]["command"] == "sc-render-jinja t.txt o.txt"
     assert captured_step_kwargs[-1]["inp"] == ["t.txt"]
+    parsed = parse_command(captured_step_kwargs[-1]["command"])
+    assert parsed.variables == []
+    assert parsed.json is None
+    assert parsed.path_out == captured_step_kwargs[-1]["out"]
 
 
 def test_render_jinja_variables_unsupported_extension(captured_step_kwargs):
@@ -466,6 +472,20 @@ def test_render_jinja_variables_extension_after_substitution(monkeypatch, captur
 def test_render_jinja_variables_extension_any_case(captured_step_kwargs):
     render_jinja("t.txt", "a.JSON", "b.Yml", "c.TOML", "d.PY", "o.txt")
     assert captured_step_kwargs[-1]["inp"] == ["t.txt", "a.JSON", "b.Yml", "c.TOML", "d.PY"]
+    parsed = parse_command(captured_step_kwargs[-1]["command"])
+    assert parsed.variables == ["a.JSON", "b.Yml", "c.TOML", "d.PY"]
+
+
+@pytest.mark.parametrize("mode", ["auto", "plain", "latex"])
+def test_render_jinja_round_trip(captured_step_kwargs, mode):
+    variables = {"title": "Spam & 'eggs'", "n": 2}
+    render_jinja("my template.txt", "v 1.json", variables, "out dir/", mode=mode)
+    kwargs = captured_step_kwargs[-1]
+    parsed = parse_command(kwargs["command"])
+    assert [parsed.template, *parsed.variables] == kwargs["inp"]
+    assert parsed.path_out == kwargs["out"] == "out dir/my template.txt"
+    assert parsed.mode == mode
+    assert json.loads(parsed.json) == variables
 
 
 @pytest.mark.parametrize(
@@ -500,6 +520,9 @@ def test_render_jinja_env_vars(monkeypatch, args, path_out, env):
     assert kwargs["inp"] == paths_inp
     assert kwargs["out"] == path_out
     assert amend_calls == [{"env": env}]
+    parsed = parse_command(command)
+    assert [parsed.template, *parsed.variables] == paths_inp
+    assert parsed.path_out == path_out
 
 
 def test_shq_single(monkeypatch):
