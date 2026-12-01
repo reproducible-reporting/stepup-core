@@ -61,6 +61,9 @@ class TestConventions(ConventionTests):
     # The positional arguments of `step()`, `run()`, `copy()`, ... are named after
     # what they are (`command`, `src`, ...), and are the reference for the short names.
     api_long_path_names = False
+    # The `stepup` command reports a `UsageError` of its subcommands itself,
+    # and `sb` is a shortcut for `stepup build`.
+    console_script_exceptions = ("sb", "stepup")
 
 
 def _units() -> list[str]:

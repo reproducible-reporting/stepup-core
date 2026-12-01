@@ -55,7 +55,9 @@ holds test utilities that extension packages can reuse:
   The tests cover the modules of subpackages as well.
   They also check that the signatures of the functions in the module `api` follow the
   [conventions for API functions](api.md#signatures-of-api-functions),
-  which that page explains together with the attributes that adapt the test to a package.
+  which that page explains together with the attributes that adapt the test to a package,
+  and that the console scripts of the package follow the
+  [conventions for console scripts](console_scripts.md#testing-the-conventions).
   Subclass it in a test module and name the package to be tested:
 
     ```python

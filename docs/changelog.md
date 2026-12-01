@@ -67,6 +67,20 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   that is an existing directory, and suggests the destination with the slash.
   A console script sets it, as described in
   [Command-Line Arguments](extending/console_scripts.md#command-line-arguments).
+- `ReportedError` in `stepup.core.exceptions` is the base class of the errors
+  that a console script reports as a message without a traceback.
+  The decorator `console_script()` in `stepup.core.extapi` wraps the `main()` of a console script,
+  and turns a `ReportedError` into the message `<prog>: error: <message>` and exit status `1`,
+  unless `STEPUP_DEBUG` is set.
+  `StepUpError` and `ConfigError` are subclasses of `ReportedError`,
+  and remain a `UsageError` and a `ValueError`.
+  The conventions are documented under [Errors](extending/console_scripts.md#errors).
+- `ConventionTests` in `stepup.core.pytest` checks the `console_scripts` entry points of a package:
+  `main()` is decorated with `console_script()` with the name of the entry point,
+  and the parser of `parse_args()` has the same name as `prog`.
+  The attribute `console_script_exceptions` lists the scripts that are exempt.
+  The checks are documented under
+  [Testing the Conventions](extending/console_scripts.md#testing-the-conventions).
 
 ### Changed
 
@@ -104,6 +118,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   `sc-render-jinja` stops with an error when the destination is an existing directory
   without a trailing slash, or when the output file would be the template itself,
   which it used to overwrite.
+- `sc-render-jinja` reports a `StepUpError` or a `ConfigError` as a message without a traceback,
+  e.g. for a variables file with an unsupported suffix, also when it is run by hand.
 - **Breaking:** The deprecated `driver()` in `stepup.core.script` raises a `StepUpError`
   for a mistake in the script that it runs,
   e.g. an `info` that is not callable or an `inp` that is not a list of strings.

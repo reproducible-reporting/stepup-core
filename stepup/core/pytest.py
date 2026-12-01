@@ -1154,8 +1154,17 @@ class ConventionTests:
     Set this to `False` to test only the other conventions of the signatures of API functions.
     """
 
+    console_script_exceptions: tuple[str, ...] = ()
+    """The console scripts of `package` that need not follow the conventions of console scripts.
+
+    Each script is given by the name of its entry point, e.g. `stepup`,
+    and it is exempt from all conventions.
+    An exception must be needed:
+    one for a script whose `main()` is decorated with `console_script()` makes the tests fail.
+    """
+
     def pytest_generate_tests(self, metafunc):
-        """Parametrize the tests over the modules of `package` or over its API functions."""
+        """Parametrize the tests over the modules, API functions or console scripts of `package`."""
         if "module_path" in metafunc.fixturenames:
             paths = _find_module_paths(self._require_package())
             metafunc.parametrize("module_path", paths, ids=[self._rel(path) for path in paths])
@@ -1165,6 +1174,11 @@ class ConventionTests:
             else:
                 names = list(self._api_functions())
             metafunc.parametrize("api_name", names)
+        if "console_script_name" in metafunc.fixturenames:
+            names = sorted(self._console_scripts())
+            if len(names) == 0:
+                names = [pytest.param(None, marks=pytest.mark.skip(reason="no console scripts"))]
+            metafunc.parametrize("console_script_name", names)
 
     def _require_package(self) -> str:
         """Return `package`, which a subclass must define."""
@@ -1182,6 +1196,15 @@ class ConventionTests:
             name: getattr(module, name)
             for name in module.__all__
             if inspect.isfunction(getattr(module, name))
+        }
+
+    def _console_scripts(self) -> dict[str, importlib.metadata.EntryPoint]:
+        """The `console_scripts` entry points whose function is in `package`, by their names."""
+        package = self._require_package()
+        return {
+            ep.name: ep
+            for ep in importlib.metadata.entry_points(group="console_scripts")
+            if ep.module == package or ep.module.startswith(f"{package}.")
         }
 
     def _rel(self, module_path: Path) -> str:
@@ -1316,6 +1339,65 @@ class ConventionTests:
         assert not needless, (
             f"Not an argument of a function in {self.api_module}.__all__ "
             f"that breaks a convention: {needless}"
+        )
+
+    def test_console_script_decorated(self, console_script_name: str):
+        """The `main()` of a console script is decorated with `console_script()`.
+
+        The decorator gets the name of the entry point,
+        as described in [Errors](../extending/console_scripts.md#errors).
+        """
+        if console_script_name in self.console_script_exceptions:
+            return
+        entry_point = self._console_scripts()[console_script_name]
+        prog = getattr(entry_point.load(), "prog", None)
+        assert prog is not None, (
+            f"The function {entry_point.value} of the console script {console_script_name} "
+            "is not decorated with console_script() from stepup.core.extapi. "
+            "List the script in console_script_exceptions when it cannot be."
+        )
+        assert prog == console_script_name, (
+            f"The function {entry_point.value} of the console script {console_script_name} "
+            f"is decorated with console_script({prog!r}) "
+            f"instead of console_script({console_script_name!r})."
+        )
+
+    def test_console_script_parser(self, console_script_name: str, capsys):
+        """The module of a console script has a `parse_args()` whose parser has the right `prog`.
+
+        The conventions are described in
+        [The Entry Point Function](../extending/console_scripts.md#the-entry-point-function).
+        The `prog` of the parser is the name of the entry point,
+        which `--help` shows on its first line.
+        """
+        if console_script_name in self.console_script_exceptions:
+            return
+        entry_point = self._console_scripts()[console_script_name]
+        parse_args = getattr(importlib.import_module(entry_point.module), "parse_args", None)
+        assert parse_args is not None, (
+            f"The module {entry_point.module} of the console script {console_script_name} "
+            "has no function parse_args()."
+        )
+        with pytest.raises(SystemExit):
+            parse_args(["--help"])
+        usage = capsys.readouterr().out.split(maxsplit=2)[:2]
+        assert usage == ["usage:", console_script_name], (
+            f"The parser of the console script {console_script_name} "
+            f"in {entry_point.module} does not have prog={console_script_name!r}: "
+            f"--help starts with {' '.join(usage)!r}."
+        )
+
+    def test_console_script_exceptions_needed(self):
+        """Every script in `console_script_exceptions` is a console script without the decorator."""
+        scripts = self._console_scripts()
+        needless = [
+            name
+            for name in self.console_script_exceptions
+            if name not in scripts or getattr(scripts[name].load(), "prog", None) is not None
+        ]
+        assert not needless, (
+            f"Not a console script of {self.package} whose main() lacks console_script(): "
+            f"{needless}"
         )
 
 

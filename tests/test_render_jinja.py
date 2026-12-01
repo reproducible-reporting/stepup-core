@@ -116,3 +116,15 @@ def test_main_dest_equals_template(template_dir: Path, capsys: pytest.CaptureFix
         main(["template.txt", "variables.json", "./"])
     assert "cannot equal the input path" in capsys.readouterr().err
     assert Path("template.txt").read_text(encoding="utf-8") == "Hello {{ name }}!\n"
+
+
+def test_main_variables_unsupported_suffix(template_dir: Path, capsys: pytest.CaptureFixture):
+    Path("variables.txt").write_text("name = Alice\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as exc_info:
+        main(["template.txt", "variables.txt", "out/"])
+    assert exc_info.value.code == 1
+    err = capsys.readouterr().err
+    assert err.startswith("sc-render-jinja: error: ")
+    assert "variables.txt" in err
+    assert "Traceback" not in err
+    assert not Path("out/template.txt").exists()

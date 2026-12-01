@@ -7,25 +7,91 @@ They are meant for authors of new StepUp extensions
 who need to interact with the director or filter step dependencies.
 """
 
+import functools
 import hashlib
 import os
 import shlex
 import subprocess
 import sys
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from typing import ParamSpec, TypeVar
 
 from .api import get_job_i, get_rpc_client, getenv
+from .exceptions import ReportedError
 from .path import Path, StrPath, get_here, get_root, get_stepup_root, translate
 from .platform.popen import popen_args
-from .utils import extract_env_overrides, parse_path_filter, truncate_output
+from .utils import extract_env_overrides, is_debug, parse_path_filter, truncate_output
 
 __all__ = (
     "child_env",
+    "console_script",
     "filter_dependencies",
     "get_local_import_paths",
     "record_subprocess",
     "run_subprocess",
 )
+
+
+#
+# Console Scripts
+#
+
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def console_script(prog: str) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
+    """Decorate the `main()` function of a console script to report its expected errors.
+
+    A [`ReportedError`][stepup.core.exceptions.ReportedError] that leaves `main()`
+    is printed as `<prog>: error: <message>` on standard error,
+    after which the script exits with status `1`.
+    This includes a `StepUpError` and a `ConfigError`, which are subclasses of `ReportedError`.
+    When `STEPUP_DEBUG` is set, the exception is raised again instead, to show its traceback.
+    Any other exception passes through with its traceback, because it points at a bug in the script.
+
+    ```python
+    from collections.abc import Sequence
+
+    from stepup.core.extapi import console_script
+
+
+    @console_script("my-prog")
+    def main(argv: Sequence[str] | None = None) -> None:
+        args = parse_args(argv)
+        ...
+    ```
+
+    Parameters
+    ----------
+    prog
+        The name of the console script, as in its entry point and in its argument parser.
+
+    Returns
+    -------
+    decorator
+        A decorator that returns a function with the same signature as `main()`,
+        whose attribute `prog` is the name of the console script.
+        [`ConventionTests`][stepup.core.pytest.ConventionTests] compares it
+        with the name of the entry point.
+    """
+
+    def decorator(main: Callable[_P, _R]) -> Callable[_P, _R]:
+        @functools.wraps(main)
+        def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+            try:
+                return main(*args, **kwargs)
+            except ReportedError as exc:
+                if is_debug():
+                    raise
+                print(f"{prog}: error: {exc}", file=sys.stderr)
+                sys.exit(1)
+
+        wrapper.prog = prog
+        return wrapper
+
+    return decorator
 
 
 #

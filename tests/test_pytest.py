@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 """Unit tests for the helpers in `stepup.core.pytest`."""
 
+import argparse
 import importlib.metadata
 import pathlib
 import re
@@ -13,6 +14,7 @@ import pytest
 
 import stepup.core.pytest
 from stepup.core.enums import ReturnCode
+from stepup.core.extapi import console_script
 from stepup.core.path import Path, StrPath
 from stepup.core.pytest import (
     EXAMPLE_RC,
@@ -616,3 +618,104 @@ def test_api_module_none():
 
     with pytest.raises(pytest.skip.Exception):
         Tests().test_api_exceptions_needed()
+
+
+class FakeScriptTests(ConventionTests):
+    package = "fake_cs_pkg"
+
+
+def _fake_script_module(name: str, prog: str | None, parser_prog: str | None):
+    """Create a module of a console script.
+
+    `main()` is decorated with `console_script(prog)`, unless `prog` is `None`,
+    and `parse_args()` only exists when `parser_prog` is not `None`.
+    """
+    module = types.ModuleType(name)
+
+    def main(argv: list[str] | None = None) -> None:
+        module.parse_args(argv)
+
+    module.main = main if prog is None else console_script(prog)(main)
+    if parser_prog is not None:
+
+        def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+            return argparse.ArgumentParser(prog=parser_prog).parse_args(argv)
+
+        module.parse_args = parse_args
+    return module
+
+
+@pytest.fixture
+def fake_scripts(monkeypatch):
+    """Install a package `fake_cs_pkg` with console scripts, and one of another package."""
+    modules = {
+        "fake_cs_pkg.good": _fake_script_module("fake_cs_pkg.good", "fk-good", "fk-good"),
+        "fake_cs_pkg.wrong": _fake_script_module("fake_cs_pkg.wrong", "fk-other", "fk-other"),
+        "fake_cs_pkg.plain": _fake_script_module("fake_cs_pkg.plain", None, None),
+        "fake_cs_pkg_other": _fake_script_module("fake_cs_pkg_other", None, None),
+    }
+    monkeypatch.setitem(sys.modules, "fake_cs_pkg", types.ModuleType("fake_cs_pkg"))
+    for name, module in modules.items():
+        monkeypatch.setitem(sys.modules, name, module)
+    entry_points = [
+        importlib.metadata.EntryPoint(name, value, "console_scripts")
+        for name, value in [
+            ("fk-good", "fake_cs_pkg.good:main"),
+            ("fk-wrong", "fake_cs_pkg.wrong:main"),
+            ("fk-plain", "fake_cs_pkg.plain:main"),
+            ("fk-other-pkg", "fake_cs_pkg_other:main"),
+        ]
+    ]
+
+    def fake_entry_points(*, group: str):
+        return [ep for ep in entry_points if ep.group == group]
+
+    monkeypatch.setattr(importlib.metadata, "entry_points", fake_entry_points)
+
+
+def test_console_scripts(fake_scripts):
+    assert sorted(FakeScriptTests()._console_scripts()) == ["fk-good", "fk-plain", "fk-wrong"]
+
+
+def test_console_script_good(fake_scripts, capsys):
+    FakeScriptTests().test_console_script_decorated("fk-good")
+    FakeScriptTests().test_console_script_parser("fk-good", capsys)
+
+
+def test_console_script_not_decorated(fake_scripts):
+    message = r"fake_cs_pkg\.plain:main of the console script fk-plain is not decorated"
+    with pytest.raises(AssertionError, match=message):
+        FakeScriptTests().test_console_script_decorated("fk-plain")
+
+
+def test_console_script_no_parse_args(fake_scripts, capsys):
+    message = r"fake_cs_pkg\.plain of the console script fk-plain has no function parse_args"
+    with pytest.raises(AssertionError, match=message):
+        FakeScriptTests().test_console_script_parser("fk-plain", capsys)
+
+
+def test_console_script_wrong_prog(fake_scripts, capsys):
+    message = r"console_script\('fk-other'\) instead of console_script\('fk-wrong'\)"
+    with pytest.raises(AssertionError, match=message):
+        FakeScriptTests().test_console_script_decorated("fk-wrong")
+    message = r"does not have prog='fk-wrong': --help starts with 'usage: fk-other'"
+    with pytest.raises(AssertionError, match=message):
+        FakeScriptTests().test_console_script_parser("fk-wrong", capsys)
+
+
+def test_console_script_exceptions(fake_scripts, capsys):
+    class Tests(FakeScriptTests):
+        console_script_exceptions = ("fk-plain",)
+
+    Tests().test_console_script_decorated("fk-plain")
+    Tests().test_console_script_parser("fk-plain", capsys)
+    Tests().test_console_script_exceptions_needed()
+
+
+def test_console_script_exceptions_needless(fake_scripts):
+    class Tests(FakeScriptTests):
+        console_script_exceptions = ("fk-plain", "fk-good", "fk-other-pkg", "fk-missing")
+
+    message = r"\['fk-good', 'fk-other-pkg', 'fk-missing'\]"
+    with pytest.raises(AssertionError, match=message):
+        Tests().test_console_script_exceptions_needed()

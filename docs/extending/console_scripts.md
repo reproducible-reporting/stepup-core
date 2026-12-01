@@ -94,9 +94,15 @@ and an unrecorded read of the disk would make the workflow graph depend on its s
 
 The module of a console script has a function `main()`, which is the entry point,
 followed by a function `parse_args()`, which builds the parser and checks the arguments.
-Both take an optional `argv`, so that tests can call them:
+Both take an optional `argv`, so that tests can call them.
+`main()` is decorated with [`console_script()`][stepup.core.extapi.console_script],
+which reports the expected errors of the script, as explained in [Errors](#errors):
 
 ```python
+from stepup.core.extapi import console_script
+
+
+@console_script("my-prog")
 def main(argv: Sequence[str] | None = None) -> None:
     """Run the `my-prog` console script."""
     args = parse_args(argv)
@@ -117,6 +123,71 @@ What the program does belongs in the `description` of the argument parser,
 which `--help` shows.
 The summary line of the docstring of `parse_args()` is
 ``Parse and check the command-line arguments of `my-prog`.``
+
+## Errors
+
+A failure that the user can fix without changing the code of the script
+is reported as a message without a traceback,
+because a traceback from inside the script helps to fix none of them.
+Such failures are not limited to wrong arguments or environment variables.
+They also include an input file with unsuitable contents
+and an external program that fails.
+
+For these failures, the script raises a [`ReportedError`][stepup.core.exceptions.ReportedError]
+or an exception class of its own that derives from it.
+`console_script()` prints such an error as `my-prog: error: <message>` on standard error
+and exits with status `1`, both in a step and when the script is run by hand.
+With `STEPUP_DEBUG=1`, it shows the traceback instead, to find where the error was raised.
+
+```python
+from stepup.core.exceptions import ReportedError
+
+
+class SpamError(ReportedError):
+    """The input file of `my-prog` contains no spam."""
+```
+
+An exception class of shared code that console scripts call takes `ReportedError`
+as an extra base, so that it does not have to be converted in every script.
+[`StepUpError`][stepup.core.exceptions.StepUpError]
+and [`ConfigError`][stepup.core.exceptions.ConfigError] of StepUp Core do so,
+e.g. for an invalid argument of a function in `stepup.core.path`
+or an invalid environment variable.
+
+Any other exception that leaves `main()` keeps its traceback, because it points at a bug.
+For the same reason, a console script does not raise a
+[`UsageError`][stepup.core.exceptions.UsageError] of its own.
+That class is meant for errors in `plan.py` and other local scripts of a workflow,
+and is normally raised through the functions of an `api` module.
+Errors in the command line are reported with `parser.error()`,
+as shown in [Command-Line Arguments](#command-line-arguments).
+
+## Testing the Conventions
+
+[`ConventionTests`][stepup.core.pytest.ConventionTests]
+(see [Testing an Extension](testing.md) for how to use it)
+checks every `console_scripts` entry point whose function is in the package.
+The function must be decorated with `console_script()`, which gets the name of the entry point,
+and the module must have a `parse_args()` whose parser has that name as `prog`.
+The name is then spelled the same in `pyproject.toml`, in the messages of errors and in `--help`.
+
+A script that cannot follow these conventions is listed in `console_script_exceptions`
+with a comment that gives the reason,
+as StepUp Core does for `stepup`, which reports the errors of its subcommands itself.
+An exception that is not needed makes the test fail,
+so that the list does not outlive its reasons.
+
+```python
+from stepup.core.pytest import ConventionTests
+
+
+class TestConventions(ConventionTests):
+    package = "stepup.spam"
+    console_script_exceptions = (
+        # A shortcut for another command, which has no parser of its own.
+        "spam-short",
+    )
+```
 
 ## Examples
 

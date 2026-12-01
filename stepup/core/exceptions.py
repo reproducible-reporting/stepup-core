@@ -18,12 +18,36 @@ __all__ = (
     "PathError",
     "RPCClientUnusableError",
     "RPCError",
+    "ReportedError",
     "RunError",
     "StepUpError",
     "ToolError",
     "UsageError",
     "WorkAbandonedError",
 )
+
+
+#
+# Reported Errors
+#
+
+
+class ReportedError(Exception):
+    """Base class for errors that a console script reports as a message without a traceback.
+
+    Raise it, or a subclass, for a failure that the user can fix
+    without changing the code of the console script,
+    such as an invalid argument or environment variable,
+    an input file with unsuitable contents, or an external program that fails.
+    A console script decorated with [`console_script()`][stepup.core.extapi.console_script]
+    then prints `<prog>: error: <message>` on standard error and exits with status `1`,
+    unless `STEPUP_DEBUG` is set, in which case the traceback is shown instead.
+
+    An exception class of shared code that console scripts call
+    takes this class as an extra base, as `StepUpError` and `ConfigError` do.
+    It is not a base of `UsageError` itself,
+    which is meant for errors in `plan.py` and other local scripts of a workflow.
+    """
 
 
 #
@@ -42,12 +66,13 @@ class UsageError(Exception):
     """
 
 
-class ConfigError(UsageError, ValueError):
+class ConfigError(UsageError, ReportedError, ValueError):
     """A configuration file or environment variable holds something StepUp cannot use.
 
     `ValueError` is kept in the bases because most of the underlying problems
     (bad TOML syntax, a value of the wrong type, a value outside the allowed choices)
     surface as a `ValueError` before being wrapped in this class.
+    `ReportedError` is in the bases because console scripts read environment variables too.
 
     The raise site says nothing a user could act on:
     the message names the config file or environment variable to fix.
@@ -84,11 +109,13 @@ class CyclicError(GraphError):
 #
 
 
-class StepUpError(UsageError, ValueError):
+class StepUpError(UsageError, ReportedError, ValueError):
     """Invalid argument passed to a StepUp user- or extension-facing API function.
 
     `ValueError` is kept in the bases so that existing `except ValueError` code
     keeps catching these errors.
+    `ReportedError` is in the bases because console scripts call shared code
+    that raises these errors too, such as `stepup.core.nglob`.
     """
 
 

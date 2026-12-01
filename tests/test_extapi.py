@@ -12,13 +12,61 @@ import sys
 import pytest
 
 from stepup.core import api, extapi
+from stepup.core.exceptions import ConfigError, PathError, ReportedError, UsageError
 from stepup.core.extapi import (
     _stream_for_record,
     child_env,
+    console_script,
     filter_dependencies,
     record_subprocess,
     run_subprocess,
 )
+
+
+def _make_main(exc: BaseException | None):
+    """Return a console script that raises `exc`, or returns its arguments when it is `None`."""
+
+    @console_script("my-prog")
+    def main(argv: list[str] | None = None) -> list[str] | None:
+        """Run the `my-prog` console script."""
+        if exc is not None:
+            raise exc
+        return argv
+
+    return main
+
+
+def test_console_script_passes_through_result():
+    main = _make_main(None)
+    assert main(["a", "b"]) == ["a", "b"]
+    assert main.__name__ == "main"
+    assert main.__doc__ == "Run the `my-prog` console script."
+
+
+@pytest.mark.parametrize(
+    "exc", [ReportedError("No spam."), PathError("No spam."), ConfigError("No spam.")]
+)
+def test_console_script_reports_error(exc: Exception, capsys: pytest.CaptureFixture):
+    with pytest.raises(SystemExit) as exc_info:
+        _make_main(exc)()
+    assert exc_info.value.code == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "my-prog: error: No spam.\n"
+
+
+def test_console_script_debug(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture):
+    monkeypatch.setenv("STEPUP_DEBUG", "1")
+    with pytest.raises(ReportedError, match="No spam"):
+        _make_main(ReportedError("No spam."))()
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("exc", [UsageError("Bug."), ValueError("Bug."), KeyboardInterrupt()])
+def test_console_script_keeps_other_errors(exc: BaseException, capsys: pytest.CaptureFixture):
+    with pytest.raises(type(exc)):
+        _make_main(exc)()
+    assert capsys.readouterr().err == ""
 
 
 def test_filter_dependencies(monkeypatch, path_tmp):

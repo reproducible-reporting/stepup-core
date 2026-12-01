@@ -17,12 +17,13 @@ import jinja2
 from .api import amend, loadns
 from .constants import DEFAULT_RENDER_JINJA_MODE, RENDER_JINJA_MODES
 from .exceptions import PathError
-from .extapi import get_local_import_paths
+from .extapi import console_script, get_local_import_paths
 from .path import Path, StrPath, coerce_str, lower_suffix, make_path_out, to_slash
 
 __all__ = ("main", "render_jinja_file", "render_jinja_str")
 
 
+@console_script("sc-render-jinja")
 def main(argv: Sequence[str] | None = None) -> None:
     """Run the `sc-render-jinja` console script."""
     args = parse_args(argv)
