@@ -753,7 +753,7 @@ async def test_launch_command_local_script_with_shebang(kind: str, tmp_path):
 
 @pytest.mark.parametrize("name", ["script.py", "script.PY"])
 async def test_launch_command_python_script_any_case(name: str, monkeypatch, tmp_path):
-    """A program with the suffix `.py` in any case runs as a Python script."""
+    """A program with the extension `.py` in any case runs as a Python script."""
     calls = []
 
     async def fake_run_python_script(script, args, env, cwd, mp_ctx, run):

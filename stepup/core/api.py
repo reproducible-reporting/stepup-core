@@ -74,7 +74,7 @@ from .path import (
     StrPath,
     anchor_path,
     apply_affixes,
-    check_suffix,
+    check_extension,
     coerce_path,
     coerce_paths,
     coerce_str,
@@ -1892,8 +1892,8 @@ def loadns(
     dir_out = Path.cwd() if dir_out is None else coerce_path(dir_out)
     with subs_env_vars() as subs_env:
         su_paths_variables = [subs_env(path_var) for path_var in paths_variables]
-    suffixes = [
-        check_suffix(path_var, (".json", ".toml", ".yaml", ".yml", ".py"), "paths_variables")
+    extensions = [
+        check_extension(path_var, (".json", ".toml", ".yaml", ".yml", ".py"), "paths_variables")
         for path_var in su_paths_variables
     ]
     # A file that another step still has to build raises InputNotFoundError here,
@@ -1903,14 +1903,14 @@ def loadns(
 
     # Build a dictionary of variables
     variables = {}
-    for path_var, suffix in zip(su_paths_variables, suffixes, strict=True):
-        if suffix == ".json":
+    for path_var, extension in zip(su_paths_variables, extensions, strict=True):
+        if extension == ".json":
             with open(path_var, encoding="utf-8") as fh:
                 variables.update(json.load(fh))
-        elif suffix == ".toml":
+        elif extension == ".toml":
             with open(path_var, "rb") as fh:
                 variables.update(tomllib.load(fh))
-        elif suffix in (".yaml", ".yml"):
+        elif extension in (".yaml", ".yml"):
             with open(path_var, encoding="utf-8") as fh:
                 variables.update(_import_yaml().safe_load(fh))
         else:
@@ -1967,12 +1967,12 @@ def _dumpns(
     See [`dumpns()`][stepup.core.api.dumpns] for the parameters and exceptions.
     The argument `name` is the name of the argument that holds the path, for the error message.
     """
-    suffix = check_suffix(su_path, (".json", ".yaml", ".yml"), name)
+    extension = check_extension(su_path, (".json", ".yaml", ".yml"), name)
     if do_amend:
         amend(out=su_path)
     if isinstance(data, SimpleNamespace):
         data = vars(data)
-    if suffix == ".json":
+    if extension == ".json":
         unstructured = json_converter.unstructure(data)
         with open(su_path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(unstructured, fh, indent=2)

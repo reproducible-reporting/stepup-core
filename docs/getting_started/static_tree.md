@@ -90,7 +90,7 @@ static("data/")  # instead of static("data/**")
 
 A `**` earlier in the pattern, e.g. `static("data/**/*.txt")`, is still accepted:
 it isn't a stand-in for a whole-tree declaration,
-since the file suffix still constrains the match.
+since the file extension still constrains the match.
 
 When a recursive *list* of the files is genuinely needed in `plan.py`,
 declare the tree first and then query it with [`glob()`](glob.md).

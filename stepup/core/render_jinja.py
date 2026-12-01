@@ -18,7 +18,7 @@ from .api import amend, loadns
 from .constants import DEFAULT_RENDER_JINJA_MODE, RENDER_JINJA_MODES
 from .exceptions import PathError
 from .extapi import console_script, get_local_import_paths
-from .path import Path, StrPath, coerce_str, lower_suffix, make_path_out, to_slash
+from .path import Path, StrPath, coerce_str, lower_extension, make_path_out, to_slash
 
 __all__ = ("main", "render_jinja_file", "render_jinja_str")
 
@@ -91,7 +91,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def _resolve_latex(mode: str, path_out: StrPath) -> bool:
     """Decide whether angle-style delimiters are used, given the mode and the output path."""
     if mode == "auto":
-        return lower_suffix(path_out) == ".tex"
+        return lower_extension(path_out) == ".tex"
     return mode == "latex"
 
 

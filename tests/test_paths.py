@@ -19,7 +19,7 @@ from stepup.core.path import (
     _realpath_cached,
     anchor_path,
     apply_affixes,
-    check_suffix,
+    check_extension,
     coerce_path,
     coerce_paths,
     coerce_paths2,
@@ -29,7 +29,7 @@ from stepup.core.path import (
     get_here,
     get_root,
     is_path_type,
-    lower_suffix,
+    lower_extension,
     make_path_out,
     to_slash,
     translate,
@@ -497,7 +497,7 @@ def test_make_path_out_reject_existing_dir(path_tmp: Path, monkeypatch: pytest.M
 
 
 @pytest.mark.parametrize(
-    ("path", "suffix"),
+    ("path", "extension"),
     [
         ("scan.pdf", ".pdf"),
         ("scan.PDF", ".pdf"),
@@ -507,12 +507,12 @@ def test_make_path_out_reject_existing_dir(path_tmp: Path, monkeypatch: pytest.M
         ("sub.d/", ""),
     ],
 )
-def test_lower_suffix(path: str | pathlib.PurePath, suffix: str):
-    assert lower_suffix(path) == suffix
+def test_lower_extension(path: str | pathlib.PurePath, extension: str):
+    assert lower_extension(path) == extension
 
 
 @pytest.mark.parametrize(
-    ("path", "suffixes", "suffix"),
+    ("path", "extensions", "extension"),
     [
         ("doc.pdf", ".pdf", ".pdf"),
         ("Doc.PDF", ".pdf", ".pdf"),
@@ -520,12 +520,12 @@ def test_lower_suffix(path: str | pathlib.PurePath, suffix: str):
         ("sub.d/doc.html", (".md", ".html"), ".html"),
     ],
 )
-def test_check_suffix(path: str | pathlib.PurePath, suffixes: str | list[str], suffix: str):
-    assert check_suffix(path, suffixes, "path_doc") == suffix
+def test_check_extension(path: str | pathlib.PurePath, extensions: str | list[str], extension: str):
+    assert check_extension(path, extensions, "path_doc") == extension
 
 
 @pytest.mark.parametrize(
-    ("path", "suffixes", "message"),
+    ("path", "extensions", "message"),
     [
         ("doc.txt", ".pdf", "`path_doc` must have the extension `.pdf`, got doc.txt."),
         ("doc", ".pdf", "`path_doc` must have the extension `.pdf`, got doc."),
@@ -542,9 +542,9 @@ def test_check_suffix(path: str | pathlib.PurePath, suffixes: str | list[str], s
         ),
     ],
 )
-def test_check_suffix_error(path: str, suffixes: str | list[str], message: str):
+def test_check_extension_error(path: str, extensions: str | list[str], message: str):
     with pytest.raises(PathError) as excinfo:
-        check_suffix(path, suffixes, "path_doc")
+        check_extension(path, extensions, "path_doc")
     assert str(excinfo.value) == message
 
 

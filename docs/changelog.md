@@ -55,11 +55,11 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - `overwrite_expected_requested()` in `stepup.core.pytest`
   tells whether the environment variable `STEPUP_OVERWRITE_EXPECTED` is set to a true value.
   `stepup config` lists this variable as one of StepUp Core.
-- `lower_suffix()` in `stepup.core.path` returns the suffix of a path in lower case,
-  so that an extension package can recognize a file by its suffix in any case.
-- `check_suffix()` in `stepup.core.path` raises a `PathError`
-  when the suffix of a path is not one of the allowed suffixes, ignoring case,
-  and returns the suffix in lower case.
+- `lower_extension()` in `stepup.core.path` returns the extension of a path in lower case,
+  e.g. `.pdf` for `scan.PDF`, so that a file is recognized whatever the case of its extension.
+- `check_extension()` in `stepup.core.path` raises a `PathError`
+  when the extension of a path is not one of the allowed extensions, ignoring case,
+  and returns the extension in lower case.
   It gives the same check and the same error message
   in all API functions and console scripts of StepUp Core and its extensions.
 - `make_path_out()` has a keyword-only argument `reject_existing_dir`.
@@ -97,10 +97,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   It appears in the output of `stepup config` for an invalid boolean variable.
 - **Breaking:** The argument `declare` of `is_offline()` is renamed to `do_amend`,
   the name that `loadns()` and `dumpns()` use for an argument that amends the current step.
-- `loadns()`, `dumpns()` and `call()` raise a `PathError` for a file with an unsupported suffix,
-  with the message of `check_suffix()`.
+- `loadns()`, `dumpns()` and `call()` raise a `PathError` for a file with an unsupported extension,
+  with the message of `check_extension()`.
   `PathError` is a subclass of `StepUpError`, which they raised before.
-  `dumpns()` and `call()` check the suffix before they amend the step.
+  `dumpns()` and `call()` check the extension before they amend the step.
 - **Breaking:** `render_jinja()` raises a `StepUpError` instead of a `TypeError`
   when the template or the destination is not a path,
   or when a variables argument is neither a path nor a dictionary.
@@ -113,7 +113,7 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   so a test of an example no longer passes it.
 - The error of `make_path_out()` for an output path with an unsupported extension
   lists all allowed extensions, marking `ext` as the default, instead of only `ext`.
-- StepUp Core recognizes the suffix of a file in any case, e.g. `vars.JSON` as a JSON file.
+- StepUp Core recognizes the extension of a file in any case, e.g. `vars.JSON` as a JSON file.
   This holds for `loadns()`, `dumpns()`, the mode `auto` of `render_jinja()`,
   a step whose program is a Python script, e.g. `./script.PY`,
   and a destination file of `make_path_out()`, e.g. `out.PDF` for the extension `.pdf`.
@@ -131,7 +131,7 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   which it used to overwrite.
   Its `--help` lists the variable files as `variables` instead of `paths_variables`.
 - `sc-render-jinja` reports a `StepUpError` or a `ConfigError` as a message without a traceback,
-  e.g. for a variables file with an unsupported suffix, also when it is run by hand.
+  e.g. for a variables file with an unsupported extension, also when it is run by hand.
 - **Breaking:** The deprecated `driver()` in `stepup.core.script` raises a `StepUpError`
   for a mistake in the script that it runs,
   e.g. an `info` that is not callable or an `inp` that is not a list of strings.
@@ -178,7 +178,7 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   instead of the message "Could not connect to the StepUp director".
 - `render_jinja()` substitutes the environment variables in the paths of the template,
   the variable files and the destination before it derives the output file.
-  A destination such as `${OUT}` with `OUT=out/` was taken as a file name without a suffix,
+  A destination such as `${OUT}` with `OUT=out/` was taken as a file name without an extension,
   after which the step was refused because `out/` is a directory.
 - `loadns()` amends the step with its files before it reads them,
   so a step that loads a file built by another step is deferred until the file exists,

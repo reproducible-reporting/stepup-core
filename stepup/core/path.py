@@ -29,7 +29,7 @@ __all__ = (
     "StrPath",
     "anchor_path",
     "apply_affixes",
-    "check_suffix",
+    "check_extension",
     "coerce_path",
     "coerce_paths",
     "coerce_paths2",
@@ -41,7 +41,7 @@ __all__ = (
     "get_root",
     "get_stepup_root",
     "is_path_type",
-    "lower_suffix",
+    "lower_extension",
     "make_path_out",
     "parent_dir",
     "short_path",
@@ -372,47 +372,47 @@ def parent_dir(path: StrPath) -> str:
     return str(coerce_path(path).parent) or "."
 
 
-def lower_suffix(path: StrPath) -> str:
-    """Return the suffix of a path in lower case, e.g. `.pdf` for `scan.PDF`.
+def lower_extension(path: StrPath) -> str:
+    """Return the extension of a path in lower case, e.g. `.pdf` for `scan.PDF`.
 
-    Compare the suffix of a path with the result of this function,
+    Compare the extension of a path with the result of this function,
     so that a file is recognized whatever the case of its extension.
-    A path without a suffix gives an empty string.
+    A path without an extension gives an empty string.
     """
     return coerce_path(path).suffix.lower()
 
 
-def check_suffix(path: StrPath, suffixes: str | Iterable[str], name: str) -> str:
-    """Check that a path has one of the given suffixes, ignoring case.
+def check_extension(path: StrPath, extensions: str | Iterable[str], name: str) -> str:
+    """Check that a path has one of the given extensions, ignoring case.
 
     Parameters
     ----------
     path
         The path to check.
-    suffixes
-        The allowed suffix, or several allowed suffixes, in lower case, e.g. `.pdf`.
+    extensions
+        The allowed extension, or several allowed extensions, in lower case, e.g. `.pdf`.
     name
         The name of the argument that holds `path`, for the error message.
 
     Returns
     -------
-    suffix
-        The suffix of `path` in lower case, as returned by `lower_suffix()`,
-        which is one of `suffixes`.
+    extension
+        The extension of `path` in lower case, as returned by `lower_extension()`,
+        which is one of `extensions`.
 
     Raises
     ------
     PathError
-        When the suffix of `path` is not one of `suffixes`.
+        When the extension of `path` is not one of `extensions`.
     """
-    suffixes = [suffixes] if isinstance(suffixes, str) else list(dict.fromkeys(suffixes))
-    suffix = lower_suffix(path)
-    if suffix in suffixes:
-        return suffix
-    expected = ", ".join(f"`{s}`" for s in suffixes[:-1])
+    extensions = [extensions] if isinstance(extensions, str) else list(dict.fromkeys(extensions))
+    extension = lower_extension(path)
+    if extension in extensions:
+        return extension
+    expected = ", ".join(f"`{e}`" for e in extensions[:-1])
     if expected != "":
         expected += " or "
-    expected += f"`{suffixes[-1]}`"
+    expected += f"`{extensions[-1]}`"
     raise PathError(f"`{name}` must have the extension {expected}, got {path}.")
 
 
@@ -494,7 +494,7 @@ def make_path_out(
     if ext is None:
         return path_out
     other_exts = [other_ext for other_ext in dict.fromkeys(other_exts) if other_ext != ext]
-    if lower_suffix(path_out) in (ext, *other_exts):
+    if lower_extension(path_out) in (ext, *other_exts):
         return path_out
     expected = f"'{ext}'"
     if len(other_exts) > 0:

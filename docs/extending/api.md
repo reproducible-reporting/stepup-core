@@ -175,25 +175,26 @@ class TestConventions(ConventionTests):
 An API function should reject an invalid argument with an exception
 instead of defining a step that is bound to fail.
 Such a check looks only at the arguments themselves,
-e.g. the value of an option or the suffix of a path.
+e.g. the value of an option or the extension of a path.
 [`make_path_out()`][stepup.core.path.make_path_out] checks a destination in the same way.
 
-A suffix is recognized in any case, e.g. `scan.PDF` as a PDF file.
+An extension is recognized in any case, e.g. `scan.PDF` as a PDF file.
 In an API function and in its console script,
-check the suffix of a path argument with [`check_suffix()`][stepup.core.path.check_suffix],
+check the extension of a path argument
+with [`check_extension()`][stepup.core.path.check_extension],
 which raises a `PathError` that names the argument:
 
 ```python
-suffix = check_suffix(path_src, [".md", ".html"], "path_src")
+extension = check_extension(path_src, [".md", ".html"], "path_src")
 ```
 
 Call it after the substitution of the environment variables, as for any other check.
 
-It returns the suffix in lower case.
-Use that result wherever the suffix selects what the step does, e.g. its output format,
+It returns the extension in lower case.
+Use that result wherever the extension selects what the step does, e.g. its output format,
 so that the code after the check treats a file in the same way as the check did.
-Where a suffix only selects behavior and is not checked,
-compare it with the result of [`lower_suffix()`][stepup.core.path.lower_suffix].
+Where an extension only selects behavior and is not checked,
+compare it with the result of [`lower_extension()`][stepup.core.path.lower_extension].
 
 An API function never opens a file passed as an argument to check its contents,
 and never requires such a file to exist.
@@ -247,7 +248,7 @@ and joins it with spaces in the call of `run()` or `step()`:
 import shlex
 
 from stepup.core.api import run, shq, subs_env_vars
-from stepup.core.path import StrPath, check_suffix, make_path_out
+from stepup.core.path import StrPath, check_extension, make_path_out
 from stepup.core.stepinfo import StepInfo
 
 
@@ -261,7 +262,7 @@ def render_svg(
     with subs_env_vars() as subs_env:
         su_path_svg = subs_env(path_svg)
         su_dest = subs_env(dest)
-    check_suffix(su_path_svg, ".svg", "path_svg")
+    check_extension(su_path_svg, ".svg", "path_svg")
     path_out = make_path_out(su_path_svg, su_dest, ".png")
     parts = ["my-render-svg", shq(su_path_svg), shq(path_out)]
     if dpi != 96:
