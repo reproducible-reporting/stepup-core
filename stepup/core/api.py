@@ -665,18 +665,12 @@ def call(
     inp
         Files declared as inputs to this step. Normalized to `list[str]`.
         Also forwarded to the function as `inp`.
-    env
-        Names of environment variables the step depends on.
-    recheck
-        See [`step()`][stepup.core.api.step] for more information.
-        This parameter is not forwarded to the function.
     out
         Files declared as outputs of this step. Normalized to `list[str]`.
         Also forwarded to the function as `out`.
-    vol
-        Volatile outputs of this step.
-    workdir
-        Working directory for the step. Defaults to `"."`.
+    env, recheck, vol, workdir, resources, duration
+        See [`step()`][stepup.core.api.step] for more information.
+        They are not forwarded to the function.
     optional
         When `True`, the step only runs if its outputs are (indirectly) needed
         by a non-optional step (`Need.OPTIONAL`).
@@ -685,16 +679,12 @@ def call(
         When `True`, the step is scheduled as a planner (`Need.PLAN`).
         Use this when the called function registers further steps.
         Mutually exclusive with `optional`.
-    resources
-        Resource constraints for this step.
     args_file
         Full filename for the serialized arguments.
         Relative paths are assumed to be relative to `workdir`.
         When given, arguments are written to this file (format inferred from extension)
         and passed via `--inp=<args_file>`;
         when absent, a JSON string is embedded directly in the command.
-    duration
-        See [`step()`][stepup.core.api.step] for more information.
     **kwargs
         Additional keyword arguments forwarded to the function.
         Must be serializable to JSON by the `cattrs` JSON converter.
