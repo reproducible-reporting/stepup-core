@@ -499,10 +499,9 @@ def step(
         When `command` is empty,
         when a command callable declares an unsupported parameter,
         when an env override collides with an `env` dependency or a reserved variable name,
+        when `resources` is not a `dict`, a `str`, or `None`,
         when a resource quantity is not a strictly positive integer,
         or when `duration` is not a finite non-negative number.
-    TypeError
-        When `resources` is not a `dict`, a `str`, or `None`.
 
     Notes
     -----
@@ -582,7 +581,7 @@ def step(
     elif isinstance(resources, str):
         resources = parse_resources(resources)
     elif not isinstance(resources, dict):
-        raise TypeError("The resources argument must be a dict, a string or None.")
+        raise StepUpError("The resources argument must be a dict, a string or None.")
     # At this stage, we do not allow non-positive quantities of resources.
     # `bool` is a subclass of `int` and is excluded explicitly, for the same reason as
     # the `duration` check above.
@@ -2026,12 +2025,13 @@ def render_jinja(
     Raises
     ------
     StepUpError
-        When `mode` is not one of `'auto'`, `'plain'`, or `'latex'`,
+        When the first argument is not a path to a template,
+        when the last argument is not a path to a destination,
+        when any of the variable arguments is neither a path nor a dictionary,
+        when `mode` is not one of `'auto'`, `'plain'`, or `'latex'`,
         or when no variables are given, neither as a file nor as a dictionary.
     TypeError
-        When the first argument is not a path to a template,
-        or when the last argument is not a path to a destination,
-        or when any of the variable arguments is neither a path nor a dictionary.
+        When fewer than three positional arguments are given.
 
     Notes
     -----
@@ -2049,10 +2049,10 @@ def render_jinja(
         )
     path_template = args[0]
     if not isinstance(path_template, (str, os.PathLike)):
-        raise TypeError("The template argument must be a path.")
+        raise StepUpError("The template argument must be a path.")
     dest = args[-1]
     if not isinstance(dest, (str, os.PathLike)):
-        raise TypeError("The destination argument must be a path.")
+        raise StepUpError("The destination argument must be a path.")
     variables = {}
     paths_variables = []
     for arg in args[1:-1]:
@@ -2061,7 +2061,7 @@ def render_jinja(
         elif isinstance(arg, (str, os.PathLike)):
             paths_variables.append(arg)
         else:
-            raise TypeError("The variables arguments must be paths or dictionaries.")
+            raise StepUpError("The variables arguments must be paths or dictionaries.")
 
     # Parse other arguments.
     if mode not in RENDER_JINJA_MODES:

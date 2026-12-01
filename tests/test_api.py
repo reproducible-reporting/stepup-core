@@ -376,6 +376,11 @@ def test_step_bool_resource_quantity():
         step("./script.py", resources={"gpu": True})
 
 
+def test_step_resources_wrong_type():
+    with pytest.raises(StepUpError, match="resources argument"):
+        step("./script.py", resources=["gpu"])
+
+
 @pytest.fixture
 def captured_step_kwargs(monkeypatch):
     """Mock `stepup.core.api.step` and return the kwargs of its last call."""
@@ -412,6 +417,24 @@ def test_script_forwards_duration(captured_step_kwargs):
 def test_render_jinja_forwards_duration(captured_step_kwargs):
     render_jinja("template.txt", {"x": 1}, "out.txt", duration=3.5)
     assert captured_step_kwargs[-1]["duration"] == 3.5
+
+
+@pytest.mark.parametrize(
+    ("args", "match"),
+    [
+        ((1, {"a": 1}, "out.txt"), "template argument"),
+        (("doc.tex", {"a": 1}, 1), "destination argument"),
+        (("doc.tex", 1, "out.txt"), "variables arguments"),
+    ],
+)
+def test_render_jinja_wrong_type(args, match):
+    with pytest.raises(StepUpError, match=match):
+        render_jinja(*args)
+
+
+def test_render_jinja_too_few_args():
+    with pytest.raises(TypeError, match="At least three positional arguments"):
+        render_jinja("doc.tex", "out.txt")
 
 
 @pytest.mark.parametrize(

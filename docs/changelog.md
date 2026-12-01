@@ -76,6 +76,13 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   with the message of `check_suffix()`.
   `PathError` is a subclass of `StepUpError`, which they raised before.
   `dumpns()` and `call()` check the suffix before they amend the step.
+- **Breaking:** `render_jinja()` raises a `StepUpError` instead of a `TypeError`
+  when the template or the destination is not a path,
+  or when a variables argument is neither a path nor a dictionary.
+  So do `step()` and `run()` when `resources` is not a dict, a string or `None`.
+  Like any `UsageError`, these errors are reported without a traceback.
+  The rule that API functions follow is documented under
+  [Checking Arguments](extending/api.md#checking-arguments).
 - The argument `overwrite_expected` of `run_example()` in `stepup.core.pytest`
   defaults to `None`, which follows `STEPUP_OVERWRITE_EXPECTED`,
   so a test of an example no longer passes it.

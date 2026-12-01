@@ -214,6 +214,29 @@ so that the plan is made again when the file changes.
 Call `amend(inp=...)` before reading the file,
 for the reasons given in [Dynamic Dependencies](../advanced_topics/dynamic_dependencies.md).
 
+### Which Exception to Raise
+
+An API function raises a [`StepUpError`][stepup.core.exceptions.StepUpError]
+for every argument it rejects, including an argument of the wrong type.
+Where one of its subclasses fits better, e.g. `PathError` for a path, raise that subclass instead.
+A `StepUpError` is a [`UsageError`][stepup.core.exceptions.UsageError],
+which StepUp reports as a short message without a traceback,
+because the user can fix it in `plan.py`.
+A `TypeError` would get a full traceback, which StepUp keeps for bugs in StepUp itself.
+
+Check the type of an argument only where the function has to tell types apart,
+e.g. a `resources` argument that is either a string or a dict,
+or where an argument of the wrong type would otherwise end up in a step that is bound to fail.
+The type annotations cover everything else.
+
+Two cases keep their `TypeError`:
+
+- A call that does not match the signature, e.g. a missing argument, which Python reports itself.
+  An API function that takes `*args` raises a `TypeError` too,
+  when it gets the wrong number of positional arguments.
+- A helper that only extension code calls, such as `run_subprocess()`,
+  because a wrong type passed to it is a bug in the extension and not in `plan.py`.
+
 ## Command Dispatch
 
 When a step executes, StepUp's executor automatically selects how to run the command.
