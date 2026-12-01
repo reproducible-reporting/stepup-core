@@ -9,19 +9,24 @@ import shlex
 import subprocess
 import sys
 
+import attrs
 import pytest
 
 from stepup.core import api, extapi
 from stepup.core.exceptions import ConfigError, PathError, ReportedError, StepUpError, UsageError
 from stepup.core.extapi import (
     _stream_for_record,
+    check_in_step,
     child_env,
     console_script,
     convert_env_var,
     filter_dependencies,
     record_subprocess,
     run_subprocess,
+    write_step_info,
 )
+from stepup.core.rpc.client import DummySyncRPCClient
+from stepup.core.stepinfo import StepInfo, load_step_info
 
 
 def _make_main(exc: BaseException | None):
@@ -501,3 +506,76 @@ def test_stream_for_record_wrong_type():
     """_stream_for_record rejects a stream that is neither str, bytes nor None."""
     with pytest.raises(TypeError, match="`stream` must be str, bytes, or None"):
         _stream_for_record(42)
+
+
+def test_check_in_step_outside(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("STEPUP_JOB_I", raising=False)
+    monkeypatch.delenv("STEPUP_DIRECTOR_SOCKET", raising=False)
+    with pytest.raises(StepUpError, match=r"^--info can only be used in a step of StepUp\.$"):
+        check_in_step("--info")
+
+
+def test_check_in_step_inside(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("STEPUP_JOB_I", "0")
+    check_in_step("--info")
+
+
+@attrs.define
+class _StepInfoClient(DummySyncRPCClient):
+    """A dummy RPC client whose `get_step_info` returns a fixed declaration of a step."""
+
+    declaration: tuple = attrs.field(kw_only=True)
+
+    def __call__(self, name: str, *args, _rpc_timeout: float | None = None, **kwargs):
+        if name == "get_step_info":
+            return self.declaration
+        return super().__call__(name, *args, _rpc_timeout=_rpc_timeout, **kwargs)
+
+
+@pytest.fixture
+def step_in_sub(monkeypatch: pytest.MonkeyPatch, path_tmp):
+    """Run in a dummy step with the working directory `sub`, which has declared dependencies."""
+    monkeypatch.setenv("STEPUP_ROOT", path_tmp)
+    monkeypatch.setenv("STEPUP_JOB_I", "0")
+    (path_tmp / "sub").makedirs()
+    for name in "a.txt", "b.txt":
+        (path_tmp / "sub" / name).write_text("", encoding="utf-8")
+    declaration = (
+        "./script.py",
+        ["sub/a.txt", "sub/script.py"],
+        ["FOO"],
+        ["sub/info.json", "sub/out.txt", "sub/fls.txt"],
+        ["sub/vol.txt"],
+        "sub",
+    )
+    client = _StepInfoClient(declaration=declaration)
+    monkeypatch.setattr(api, "_get_cached_rpc_client", lambda: client)
+    monkeypatch.setattr(api, "_AMEND_HISTORY", api.AmendTracker())
+
+
+@pytest.mark.usefixtures("step_in_sub")
+@pytest.mark.parametrize("cwd", ["sub", "."])
+def test_write_step_info(monkeypatch: pytest.MonkeyPatch, path_tmp, cwd: str):
+    """All dependencies are listed, except for volatile files and the excluded ones."""
+    monkeypatch.chdir(path_tmp / cwd)
+    prefix = "" if cwd == "sub" else "sub/"
+    api.amend(inp=f"{prefix}b.txt", env="BAR", out=f"{prefix}extra.txt", vol=f"{prefix}tmp.txt")
+    child_info = StepInfo(inp=["c.txt"], abs_workdir=path_tmp)
+    write_step_info(f"{prefix}info.json", child_info, exclude=[f"{prefix}fls.txt"])
+    info = load_step_info(f"{prefix}info.json")
+    assert info == StepInfo(
+        "./script.py",
+        inp=["../c.txt", "a.txt", "b.txt", "script.py"],
+        env=["BAR", "FOO"],
+        out=["extra.txt", "out.txt"],
+        abs_workdir=path_tmp / "sub",
+    )
+
+
+def test_write_step_info_outside_step(monkeypatch: pytest.MonkeyPatch, path_tmp):
+    monkeypatch.chdir(path_tmp)
+    monkeypatch.delenv("STEPUP_JOB_I", raising=False)
+    monkeypatch.delenv("STEPUP_DIRECTOR_SOCKET", raising=False)
+    with pytest.raises(StepUpError, match="in a step of StepUp"):
+        write_step_info("info.json")
+    assert not (path_tmp / "info.json").exists()

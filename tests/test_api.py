@@ -1296,6 +1296,7 @@ def test_get_info_relative_to_workdir(monkeypatch, path_tmp, cwd, workdir):
     monkeypatch.setenv("STEPUP_ROOT", path_tmp)
     (path_tmp / "sub/deep").makedirs()
     monkeypatch.chdir(path_tmp / cwd)
+    monkeypatch.setenv("STEPUP_JOB_I", "0")
     declaration = (
         "./script.py",
         ["a.txt", "sub/script.py"],
@@ -1318,8 +1319,16 @@ def test_get_info_relative_to_workdir(monkeypatch, path_tmp, cwd, workdir):
     assert info.workdir == workdir
 
 
+def test_get_info_outside_step(monkeypatch):
+    monkeypatch.delenv("STEPUP_JOB_I", raising=False)
+    monkeypatch.delenv("STEPUP_DIRECTOR_SOCKET", raising=False)
+    with pytest.raises(StepUpError, match=r"get_info\(\) can only be called in a step"):
+        get_info()
+
+
 def test_get_info_absolute_workdir(monkeypatch, path_tmp):
     monkeypatch.setenv("STEPUP_ROOT", path_tmp)
+    monkeypatch.setenv("STEPUP_JOB_I", "0")
     (path_tmp / "sub").makedirs()
     monkeypatch.chdir(path_tmp)
     declaration = ("./script.py", ["sub/script.py"], [], [], [], path_tmp / "sub")

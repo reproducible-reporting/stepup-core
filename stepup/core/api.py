@@ -1298,9 +1298,17 @@ def get_info() -> StepInfo:
         not those amended later.
         Those amended by the current process are returned by
         [`get_amended_info()`][stepup.core.api.get_amended_info].
+
+    Raises
+    ------
+    StepUpError
+        When the current process is not a step, e.g. a script run by hand.
     """
+    job_i = get_job_i()
+    if job_i < 0:
+        raise StepUpError("get_info() can only be called in a step of StepUp.")
     command, tr_inp_paths, env_deps, tr_out_paths, tr_vol_paths, tr_workdir = (
-        get_rpc_client().call.get_step_info(get_job_i())
+        get_rpc_client().call.get_step_info(job_i)
     )
     tr_info = _make_tr_info(command, tr_inp_paths, env_deps, tr_out_paths, tr_vol_paths)
     return _localize_step_info(tr_info, tr_workdir)

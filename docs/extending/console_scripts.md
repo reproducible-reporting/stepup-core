@@ -162,6 +162,42 @@ and is normally raised through the functions of an `api` module.
 Errors in the command line are reported with `parser.error()`,
 as shown in [Command-Line Arguments](#command-line-arguments).
 
+## Step Info Files
+
+An API function with the option `path_info` lets the step write its dependencies to a file,
+e.g. to archive them with `make_inventory()` of StepUp Data.
+The function adds `--info=PATH` to the command and declares the file as an output of the step.
+The docstring of `path_info` starts with
+"A JSON file to which the dependencies of the step are written when the step succeeds,
+in the format of `dump_step_info()` of StepUp Core."
+and the help of `--info` with "Write a step info file with the dependencies of the step",
+followed by the specifics of the script, and ends with "Only possible in a step of StepUp."
+
+A step info file can only be written in a step,
+because the dependencies declared in the plan are unknown when the script is run by hand.
+`main()` checks this with [`check_in_step()`][stepup.core.extapi.check_in_step]
+before the work starts,
+and writes the file with [`write_step_info()`][stepup.core.extapi.write_step_info]
+after the work is done:
+
+```python
+from stepup.core.extapi import check_in_step, console_script, write_step_info
+
+
+@console_script("my-prog")
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the `my-prog` console script."""
+    args = parse_args(argv)
+    if args.info is not None:
+        check_in_step("--info")
+    ...
+    if args.info is not None:
+        write_step_info(args.info)
+```
+
+The check is not part of `parse_args()`,
+so that tests can parse the command of a step outside a step.
+
 ## Testing the Conventions
 
 [`ConventionTests`][stepup.core.pytest.ConventionTests]

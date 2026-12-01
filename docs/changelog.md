@@ -89,6 +89,11 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - `non_negative_int()` and `non_negative_float()` in `stepup.core.converters`
   convert a value that may be zero, as `positive_int()` does for one that may not.
   `non_negative_float()` also rejects `nan` and infinite values.
+- `write_step_info()` in `stepup.core.extapi` writes the dependencies of the current step
+  to a step info file, for the option `path_info` of an API function,
+  and `check_in_step()` lets a console script refuse such an option before its work starts
+  when it is run by hand.
+  Their use is documented under [Step Info Files](extending/console_scripts.md#step-info-files).
 
 ### Changed
 
@@ -186,6 +191,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   This also holds for the file of keyword arguments of a step defined with `call()`.
   Outside a build, a missing file raises `PathError` instead of `FileNotFoundError`,
   unless `do_amend=False`.
+- `get_info()` outside a step raises a `StepUpError` with a clear message,
+  instead of a `TypeError` about unpacking `None`.
 
 ## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
 

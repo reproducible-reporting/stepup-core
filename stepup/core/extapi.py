@@ -16,13 +16,15 @@ import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import ParamSpec, TypeVar
 
-from .api import get_job_i, get_rpc_client, getenv
-from .exceptions import ConfigError, ReportedError
+from .api import get_amended_info, get_info, get_job_i, get_rpc_client, getenv
+from .exceptions import ConfigError, ReportedError, StepUpError
 from .path import Path, StrPath, get_here, get_root, get_stepup_root, translate
 from .platform.popen import popen_args
+from .stepinfo import StepInfo, dump_step_info
 from .utils import extract_env_overrides, is_debug, parse_path_filter, truncate_output
 
 __all__ = (
+    "check_in_step",
     "child_env",
     "console_script",
     "convert_env_var",
@@ -30,6 +32,7 @@ __all__ = (
     "get_local_import_paths",
     "record_subprocess",
     "run_subprocess",
+    "write_step_info",
 )
 
 
@@ -93,6 +96,27 @@ def console_script(prog: str) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
         return wrapper
 
     return decorator
+
+
+def check_in_step(option: str) -> None:
+    """Check that the current process is a step of StepUp, for an option that needs one.
+
+    Call this in `main()` of a console script before the work starts,
+    so that a script run by hand with such an option fails before it spends time on the work.
+
+    Parameters
+    ----------
+    option
+        The command-line option that needs a step, e.g. `--info`.
+
+    Raises
+    ------
+    StepUpError
+        When the current process is not a step,
+        with a message of the form `--info can only be used in a step of StepUp.`
+    """
+    if get_job_i() < 0:
+        raise StepUpError(f"{option} can only be used in a step of StepUp.")
 
 
 #
@@ -436,6 +460,51 @@ def run_subprocess(
             sys.stderr.write(cp.stderr if text else cp.stderr.decode())
         raise subprocess.CalledProcessError(cp.returncode, cmd, cp.stdout, cp.stderr)
     return cp
+
+
+#
+# Step Info Files
+#
+
+
+def write_step_info(path_info: StrPath, *infos: StepInfo, exclude: Iterable[StrPath] = ()) -> None:
+    """Write the dependencies of the current step to a step info file.
+
+    The step info has the command and the working directory of the current step.
+    It lists the dependencies declared when the step was defined,
+    those amended so far by the current process, and those in `infos`,
+    except for the step info file itself and the paths in `exclude`.
+    Volatile outputs are never listed, because their contents are not reproducible.
+    In a console script, call [`check_in_step()`][stepup.core.extapi.check_in_step]
+    before the work starts, so that a script run by hand fails early.
+
+    Parameters
+    ----------
+    path_info
+        The step info file, in the format of
+        [`dump_step_info()`][stepup.core.stepinfo.dump_step_info].
+        It must be an output of the step, declared when the step was defined.
+    infos
+        Further dependencies of the step,
+        e.g. those amended by a child process and reported to the current process.
+    exclude
+        Dependencies to leave out, e.g. files that only serve the bookkeeping of the step.
+
+    Raises
+    ------
+    StepUpError
+        When the current process is not a step.
+
+    Notes
+    -----
+    Relative paths in `path_info` and `exclude` are relative to the current directory.
+    """
+    info = get_info().merge(get_amended_info(), *infos)
+    excluded = set(StepInfo(out=[path_info, *exclude]).rebase(info.workdir).out)
+    info.inp = [path for path in info.inp if path not in excluded]
+    info.out = [path for path in info.out if path not in excluded]
+    info.vol = []
+    dump_step_info(path_info, info)
 
 
 #

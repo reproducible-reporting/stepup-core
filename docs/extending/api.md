@@ -449,6 +449,11 @@ dump_step_info("all_info.json", info)
 
 The result keeps the `command` and `workdir` of `get_info()`,
 and holds paths such as `child/result.txt`.
+In a console script,
+[`write_step_info()`][stepup.core.extapi.write_step_info] combines and writes these dependencies
+in one call, `write_step_info("all_info.json", child_info)`,
+which also leaves out the volatile outputs,
+see [Step Info Files](console_scripts.md#step-info-files).
 
 ### Dependency Filtering
 
