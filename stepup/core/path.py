@@ -393,7 +393,7 @@ def check_extension(path: StrPath, extensions: str | Iterable[str], name: str) -
     extensions
         The allowed extension, or several allowed extensions, in lower case, e.g. `.pdf`.
     name
-        The name of the argument that holds `path`, for the error message.
+        The name of the argument or the option that holds `path`, used in the error message.
 
     Returns
     -------
@@ -463,7 +463,7 @@ def make_path_out(
         so use it only when the output path is derived while the step runs,
         not while the plan is made.
     name
-        The name of the argument that holds `dest`, for the error messages.
+        The name of the argument or the option that holds `dest`, used in the error messages.
 
     Returns
     -------
@@ -528,7 +528,7 @@ def check_dest_not_input(paths_in: Iterable[StrPath], dest: StrPath, name: str =
     dest
         The output file.
     name
-        The name of the argument that holds `dest`, for the error message.
+        The name of the argument or the option that holds `dest`, used in the error message.
 
     Raises
     ------

@@ -140,7 +140,7 @@ def check_input_file(path: StrPath, name: str) -> None:
     path
         The path to check.
     name
-        The name of the argument that holds `path`, for the error message,
+        The name of the argument or the option that holds `path`, used in the error message,
         e.g. `template` for a positional argument or `--config` for an option.
 
     Raises
@@ -451,7 +451,7 @@ def _resolve_text_mode(stdin: str | bytes | None, text: bool | None) -> bool:
     Raises
     ------
     TypeError
-        When `stdin` is not `str`, `bytes`, or `None`,
+        When `stdin` is not `str`, `bytes` or `None`,
         or when its type contradicts an explicitly requested mode.
     """
     if stdin is None:
@@ -540,7 +540,7 @@ def run_subprocess(
     OSError
         When the subprocess cannot be started, e.g. because the program does not exist.
     TypeError
-        When `stdin` is not `str`, `bytes`, or `None`,
+        When `stdin` is not `str`, `bytes` or `None`,
         or when `stdin` is inconsistent with the `text` flag.
     """
     if shell:

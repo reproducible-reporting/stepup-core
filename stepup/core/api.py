@@ -5,7 +5,7 @@
 To keep things simple, it is assumed that one Python process communicates with only one director.
 
 All path arguments accept either a `str` or any `os.PathLike` object (such as a `pathlib.Path`).
-Note that `pathlib` normalizes away leading `./` and trailing `/` affixes at construction time.
+`pathlib` normalizes away leading `./` and trailing `/` affixes at construction time.
 For arguments where these affixes are significant
 (the `dst` of `copy`, local executables, and the path variants of `getenv`),
 pass a `str` or a `path.Path` to preserve them.
@@ -410,7 +410,7 @@ def step(
         Command to execute (in the given working directory).
         The command is sent to the director verbatim:
         no placeholder or environment-variable substitution is performed on it.
-        Use [`shq()`][stepup.core.api.shq] to embed `inp`, `out`, or `vol` paths,
+        Use [`shq()`][stepup.core.api.shq] to embed `inp`, `out` or `vol` paths,
         e.g. `step(f"cat {shq(inp)} > {shq(out)}", inp=inp, out=out)`.
         A callable may be given instead of the command text,
         to build the command from the step's own paths
@@ -505,12 +505,12 @@ def step(
     Raises
     ------
     PathError
-        When `inp`, `out`, or `vol` contain a directory.
+        When `inp`, `out` or `vol` contain a directory.
     StepUpError
         When `command` is empty,
         when a command callable declares an unsupported parameter,
         when an env override collides with an `env` dependency or a reserved variable name,
-        when `resources` is not a `dict`, a `str`, or `None`,
+        when `resources` is not a `dict`, a `str` or `None`,
         when a resource quantity is not a strictly positive integer,
         or when `duration` is not a finite non-negative number.
 
@@ -708,7 +708,7 @@ def call(
     ------
     PathError
         When `executable` does not contain a path separator or is absolute,
-        or when the extension of `args_file` is not `.json`, `.yaml`, or `.yml`.
+        or when the extension of `args_file` is not `.json`, `.yaml` or `.yml`.
     StepUpError
         When `optional` and `planning` are both `True`,
         when `function` is not a valid Python function name,
@@ -1109,12 +1109,12 @@ def amend(
     Raises
     ------
     PathError
-        When `inp`, `out`, or `vol` contain a directory.
+        When `inp`, `out` or `vol` contain a directory.
     InputNotFoundError
         When dynamic inputs are not yet available.
         Let this exception propagate; do not catch it.
         The director defers the step until the missing inputs become available.
-        Note that this call blocks until any dynamic input matching an unconfirmed file is hashed,
+        This call blocks until any dynamic input matching an unconfirmed file is hashed,
         so it may take a while for large files.
     AmendWhileHoldingError
         When `inp` is non-empty and this is called anywhere in the calling step's execution
@@ -1376,7 +1376,7 @@ def shq(paths: StrPath | Iterable[StrPath]) -> str:
     -------
     quoted
         The paths, shell-quoted and space-separated,
-        ready to be embedded in a `command` passed to `step()`, `run()`, or `plan()`.
+        ready to be embedded in a `command` passed to `step()`, `run()` or `plan()`.
 
     Notes
     -----
@@ -1466,7 +1466,7 @@ def run(
         so it works even when the script does not yet exist (e.g. it is an output of another step).
         `shell=True` takes precedence and disables Python auto-detection.
 
-        Use [`shq()`][stepup.core.api.shq] to embed `inp`, `out`, or `vol` paths in the command,
+        Use [`shq()`][stepup.core.api.shq] to embed `inp`, `out` or `vol` paths in the command,
         e.g. `run(f"./script.py {shq(inp)}", inp=inp)`.
 
         A callable may be given instead of the command text,
@@ -1564,7 +1564,7 @@ def plan(
         Putting the same variable in both the `VAR=value` prefix and `env` is invalid
         and raises an error.
 
-        Use [`shq()`][stepup.core.api.shq] to embed `inp`, `out`, or `vol` paths in the command,
+        Use [`shq()`][stepup.core.api.shq] to embed `inp`, `out` or `vol` paths in the command,
         e.g. `plan(f"./plan.py {shq(inp)}", inp=inp)`.
 
         A callable may be given instead of the command text,
@@ -1910,7 +1910,7 @@ def loadns(
     ------
     PathError
         When a file in `paths_variables` does not have a `.json`, `.toml`, `.yaml`,
-        `.yml`, or `.py` extension.
+        `.yml` or `.py` extension.
         No file is amended or read in that case.
     """
     # Process arguments
@@ -1976,7 +1976,7 @@ def dumpns(path: StrPath, data: dict[str, Any] | SimpleNamespace, *, do_amend: b
     Raises
     ------
     PathError
-        When the file extension is not `.json`, `.yaml`, or `.yml`.
+        When the file extension is not `.json`, `.yaml` or `.yml`.
         The step is not amended in that case.
     """
     with subs_env_vars() as subs_env:
@@ -1990,7 +1990,7 @@ def _dumpns(
     """Write variables to a JSON or YAML file whose path is already substituted.
 
     See [`dumpns()`][stepup.core.api.dumpns] for the parameters and exceptions.
-    The argument `name` is the name of the argument that holds the path, for the error message.
+    The argument `name` is the name of the argument that holds the path, used in the error message.
     """
     extension = check_extension(su_path, (".json", ".yaml", ".yml"), name)
     if do_amend:
@@ -2044,10 +2044,10 @@ def render_jinja(
     mode
         The style of the Jinja delimiters:
 
-        - The default (`auto`) selects `latex` when the output file has the extension `.tex`,
-          and `plain` otherwise.
-        - The `plain` style uses the default Jinja delimiters with curly brackets: `{{ }}` etc.
-        - The `latex` style replaces curly brackets by angle brackets: `<< >>` etc.
+        - The default (`"auto"`) selects `"latex"` when the output file has the extension `.tex`,
+          and `"plain"` otherwise.
+        - The `"plain"` style uses the default Jinja delimiters with curly brackets: `{{ }}` etc.
+        - The `"latex"` style replaces curly brackets by angle brackets: `<< >>` etc.
     optional, resources, duration
         See [`step()`][stepup.core.api.step] for more information.
 
@@ -2060,7 +2060,7 @@ def render_jinja(
     ------
     PathError
         When a file with variables does not have a `.json`, `.toml`, `.yaml`,
-        `.yml`, or `.py` extension,
+        `.yml` or `.py` extension,
         or when the output is the template or one of the files with variables.
     StepUpError
         When the first argument is not a path to a template,
@@ -2068,7 +2068,7 @@ def render_jinja(
         when any of the variable arguments is neither a path nor a dictionary,
         when a key of a dictionary is not a string,
         when a value of a dictionary cannot be serialized to JSON,
-        or when `mode` is not one of `'auto'`, `'plain'`, or `'latex'`.
+        or when `mode` is not one of `"auto"`, `"plain"` or `"latex"`.
     TypeError
         When fewer than two positional arguments are given.
 
