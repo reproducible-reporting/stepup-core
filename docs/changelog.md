@@ -19,14 +19,52 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
-## [4.3.0a2][] - 2026-12-1 {: #v4.3.0a2 }
+## [4.3.0][] - 2026-12-04 {: #v4.3.0 }
 
-This release gives the API functions and console scripts of StepUp Core and its extensions
-consistent argument checks and error messages,
-and moves the shared test infrastructure of the extensions into `stepup.core.pytest`.
+The main goal of StepUp Core 4.3 is to improve the infrastructure for extension packages.
+Noteworthy improvements include:
+
+- A registry for the environment variables of StepUp Core and its extensions.
+- Extended support for `StepInfo` objects and step info files within a step,
+  by tracking amended dependencies, merging `StepInfo` objects,
+  and rebasing their paths to different working directories.
+- Consistent argument checks and error messages
+  in the API functions and console scripts of StepUp Core and its extensions.
+- Reusable test infrastructure for extension packages in `stepup.core.pytest`.
+
+A few of these changes break code written for StepUp Core 4.2,
+as listed at the top of the Changed section.
 
 ### Added
 
+- Extension packages register the `STEPUP_*` environment variables they read
+  with an entry point in the new `stepup.env_vars` group,
+  which returns an `EnvVarRegistry` from the new module `stepup.core.env_vars`.
+  `stepup config` lists the variables of each package in a group of its own,
+  instead of listing them as unrecognized,
+  and reports a value that the package cannot use on the line of the variable.
+  It also reports a broken registration, e.g. a variable whose name does not start
+  with `STEPUP_` followed by the name of the entry point.
+  See [Environment Variables](extending/env_vars.md).
+- `stepup config` checks the values of the environment variables of StepUp Core,
+  such as `STEPUP_WATCHER` and `STEPUP_SYNC_RPC_TIMEOUT`,
+  and suggests a known name for an unrecognized `STEPUP_*` variable that is close to it.
+- The new module `stepup.core.converters` documents the functions with which StepUp Core
+  converts the values of its settings and environment variables,
+  so that an extension can use them as validators and when it reads its own variables:
+  `boolean()`, `positive_int()`, `non_negative_int()`, `positive_decimal()`
+  and `non_negative_float()`.
+  They raise a `StepUpError` for a value they cannot convert,
+  with a message that leaves out the name, e.g. "must be a boolean, got 'maybe'",
+  because `stepup config` and `convert_env_var()` put the name of the variable in front.
+  See [`stepup.core.converters`](reference/stepup.core.converters.md).
+- `StepInfo.rebase()` expresses the paths relative to another working directory.
+- `track_amend()` records the dependencies that a part of a step amends,
+  and returns them as a `StepInfo` without a command.
+- `get_amended_info()` returns the dependencies amended by the current process,
+  and `StepInfo.merge()` combines step infos with different working directories.
+- `anchor_path()` in `stepup.core.path` makes a path absolute
+  by joining it to a directory whose symbolic links are resolved.
 - `ReportedError` in `stepup.core.exceptions` is the base class of the errors
   that a console script reports as a message without a traceback.
   The decorator `console_script()` in `stepup.core.extapi` wraps the `main()` of a console script
@@ -58,8 +96,6 @@ and moves the shared test infrastructure of the extensions into `stepup.core.pyt
 - `check_positive_int()`, `check_non_negative_int()` and `check_non_negative_float()`
   in `stepup.core.extapi` reject an invalid numerical argument with a `StepUpError`,
   including a boolean.
-  `non_negative_int()` and `non_negative_float()` in `stepup.core.converters`
-  are the matching converters for settings and environment variables.
 - The pytest plugin `stepup.core.pytest` registers the capability markers
   of `CAPABILITY_MARKERS`, such as `requires_symlinks`,
   and skips a marked test when the capability is missing.
@@ -114,13 +150,44 @@ and moves the shared test infrastructure of the extensions into `stepup.core.pyt
   because it is not caused by the code of a workflow.
   `stepup` reports every `ReportedError` of a subcommand as a short message.
   Code that catches `UsageError` to handle a `ToolError` must catch `ToolError` instead.
+- **Breaking:** A `StepInfo` stores its working directory as an absolute path, `abs_workdir`,
+  with a flag `is_abs` for a working directory given as an absolute path.
+  `workdir` is a read-only property, relative to the current directory unless absolute,
+  also in the result of `step()` and `get_info()`.
+  `dump_step_info()` writes it relative to the directory of the file,
+  and `load_step_info()` converts it back.
+  This changes `workdir` when the current directory is not `STEPUP_ROOT`,
+  e.g. in a `plan.py` started with `plan(..., workdir=...)` and in steps with a `workdir`,
+  and in step info files outside the directory of their writer.
 - **Breaking:** `script()` raises a `PathError`
   when `step_info` does not have the extension `.json`.
+- **Breaking:** `CORE_ENV_VARS` and `INTERNAL_ENV_VARS` are removed from `stepup.core.constants`.
+  They were never part of the public API, so this change does not call for a new major version.
+  The variables of StepUp Core are registered like those of an extension,
+  with `overridden=True` for the variables that StepUp sets for every step.
+- `stepup config` no longer prints the value of an environment variable
+  unless it is the variable of a setting or a package registered it as not secret.
+  Every other value, including that of an unrecognized `STEPUP_*` variable,
+  is shown as `<set, hidden>`,
+  because a misspelled name may hold a secret.
+  See [Unrecognized Environment Variables](reference/configuration.md#unrecognized-environment-variables).
+- `step()` and the API functions built on it return the same `StepInfo`
+  as `get_info()` returns inside the step.
+  Its `inp`, `out` and `vol` paths are therefore normalized,
+  e.g. `./script.py` becomes `script.py`, and are relative to the step's `workdir`.
+- A `StepInfo` holds each path and environment variable name only once,
+  also when the same path is passed several times.
+  The results of `step()`, `get_info()`, `StepInfo.rebase()` and `StepInfo.merge()`
+  also hold a path only once when it was passed with different spellings,
+  because their paths are normalized.
+  `step()` also omits such duplicates from its call to the director.
+- `get_info()` returns paths relative to the step's `workdir`,
+  also when the step changed its working directory.
+- `StepInfo.command` may be `None`, and every field of `StepInfo` has a default.
+  `dump_step_info()` omits `command` when it is `None`,
+  and `load_step_info()` accepts files without it.
 - Error messages about an invalid argument have the form "`name` must ..., got VALUE.",
   e.g. "`duration` must be a finite non-negative number, got -1.0."
-  The converters in `stepup.core.converters` leave out the name,
-  e.g. "must be a boolean, got 'maybe'",
-  because `stepup config` and `convert_env_var()` put the name of the variable in front.
   The errors of `make_path_out()` name the destination argument, e.g. `dst` for `copy()`,
   and list all allowed extensions.
   Update code that matches the text of these messages.
@@ -169,6 +236,16 @@ and moves the shared test infrastructure of the extensions into `stepup.core.pyt
   to follow the conventions of
   [Order of the Keyword-Only Arguments](extending/api.md#order-of-the-keyword-only-arguments).
   Calls in a `plan.py` are not affected.
+- Declaring outputs, registering glob patterns and processing file system events
+  are several times faster in workflows with many outputs or glob patterns,
+  because SQLite prefilters the candidate matches.
+  Beyond about 500 glob patterns, declaring an output no longer slows down sharply,
+  which happened because the cache of Python's `re` module could not hold all their regexes.
+
+### Deprecated
+
+- `to_bool()` in `stepup.core.utils` is deprecated in favor of
+  [`boolean()`][stepup.core.converters.boolean] in `stepup.core.converters`.
 
 ### Removed
 
@@ -177,6 +254,18 @@ and moves the shared test infrastructure of the extensions into `stepup.core.pyt
 
 ### Fixed
 
+- An unrecognized value of `STEPUP_DEBUG`, e.g. `STEPUP_DEBUG=maybe`,
+  no longer crashes every `stepup` subcommand with a traceback.
+  `stepup config` reports it on the line of the variable,
+  and the other subcommands stop with a short error message.
+- A relative path in a step with an absolute `workdir` is declared relative to `STEPUP_ROOT`,
+  like with a relative `workdir`, so that the same file never gets two names.
+  Steps that shared a file but spelled their `workdir` differently remained pending.
+  Absolute paths are kept as they are.
+- A glob pattern that matches the output of a step fails the build when the pattern is
+  registered, also when the output does not exist yet.
+  Such a build could succeed and fail only at the next build,
+  depending on which steps had already run.
 - `stepup wait`, `stepup shutdown` and the other subcommands that talk to the director
   report an exception that the director raised during the call with its traceback,
   instead of the message "Could not connect to the StepUp director".
@@ -191,124 +280,13 @@ and moves the shared test infrastructure of the extensions into `stepup.core.pyt
   Outside a build, a missing file raises `PathError` instead of `FileNotFoundError`,
   unless `do_amend=False`.
 - `get_info()` outside a step raises a `StepUpError` with a clear message,
-  instead of a `TypeError` about unpacking `None`.
-- Declaring outputs, registering glob patterns and processing file system events
-  are several times faster in workflows with many outputs or glob patterns,
-  because SQLite prefilters the candidate matches.
-  Beyond about 500 glob patterns, declaring an output no longer slows down sharply,
-  which happened because the cache of Python's `re` module could not hold all their regexes.
+  instead of an obscure error about `None`.
 - A bracket wildcard in a glob pattern, such as `[!a]` or `[+-0]`, no longer matches `/`.
   A `[` only starts a bracket wildcard when the next `]` is in the same path component,
   with at least one character in between, not counting the `!` of a negation.
   Otherwise, `[` and `]` are literal characters, e.g. in `odd[]` or `a[b/c]d`,
   which failed with an invalid regular expression or matched the wrong paths.
   A bracket wildcard with an invalid range, such as `[z-a]`, raises a `StepUpError`.
-
-## [4.3.0a1][] - 2026-11-25 {: #v4.3.0a1 }
-
-This release facilitates generating StepInfo objects and files within a step,
-by tracking amended dependencies, merging StepInfo objects,
-and rebasing contained paths to different working directories.
-
-### Changed
-
-- **Breaking:** A `StepInfo` stores its working directory as an absolute path, `abs_workdir`,
-  with a flag `is_abs` for a working directory given as an absolute path.
-  `workdir` is a read-only property, relative to the current directory unless absolute,
-  also in the result of `step()` and `get_info()`.
-  `dump_step_info()` writes it relative to the directory of the file,
-  and `load_step_info()` converts it back.
-  This changes `workdir` when the current directory is not `STEPUP_ROOT`,
-  e.g. in a `plan.py` started with `plan(..., workdir=...)` and in steps with a `workdir`,
-  and in step info files outside the directory of their writer.
-- `step()` and the API functions built on it return the same `StepInfo`
-  as `get_info()` returns inside the step.
-  Its `inp`, `out` and `vol` paths are therefore normalized,
-  e.g. `./script.py` becomes `script.py`, and are relative to the step's `workdir`.
-- A `StepInfo` holds each path and environment variable name only once,
-  also when the same path is passed several times.
-  The results of `step()`, `get_info()`, `StepInfo.rebase()` and `StepInfo.merge()`
-  also hold a path only once when it was passed with different spellings,
-  because their paths are normalized.
-  `step()` also omits such duplicates from its call to the director.
-- `get_info()` returns paths relative to the step's `workdir`,
-  also when the step changed its working directory.
-- `StepInfo.command` may be `None`, and every field of `StepInfo` has a default.
-  `dump_step_info()` omits `command` when it is `None`,
-  and `load_step_info()` accepts files without it.
-
-### Added
-
-- `StepInfo.rebase()` expresses the paths relative to another working directory.
-- `track_amend()` records the dependencies that a part of a step amends,
-  and returns them as a `StepInfo` without a command.
-- `get_amended_info()` returns the dependencies amended by the current process,
-  and `StepInfo.merge()` combines step infos with different working directories.
-- `anchor_path()` in `stepup.core.path` makes a path absolute
-  by joining it to a directory whose symbolic links are resolved.
-
-### Fixed
-
-- A relative path in a step with an absolute `workdir` is declared relative to `STEPUP_ROOT`,
-  like with a relative `workdir`, so that the same file never gets two names.
-  Steps that shared a file but spelled their `workdir` differently remained pending.
-  Absolute paths are kept as they are.
-- A glob pattern that matches the output of a step fails the build when the pattern is
-  registered, also when the output does not exist yet.
-  Such a build could succeed and fail only at the next build,
-  depending on which steps had already run.
-
-## [4.3.0a0][] - 2026-11-23 {: #v4.3.0a0 }
-
-This release adds a registry for the environment variables of StepUp Core and its extensions.
-
-### Added
-
-- Extension packages register the `STEPUP_*` environment variables they read
-  with an entry point in the new `stepup.env_vars` group,
-  which returns an `EnvVarRegistry` from the new module `stepup.core.env_vars`.
-  `stepup config` lists the variables of each package in a group of its own,
-  instead of listing them as unrecognized,
-  and reports a value that the package cannot use on the line of the variable.
-  It also reports a broken registration, e.g. a variable whose name does not start
-  with `STEPUP_` followed by the name of the entry point.
-  See [Environment Variables](extending/env_vars.md).
-- `stepup config` checks the values of the environment variables of StepUp Core,
-  such as `STEPUP_WATCHER` and `STEPUP_SYNC_RPC_TIMEOUT`,
-  and suggests a known name for an unrecognized `STEPUP_*` variable that is close to it.
-- The new module `stepup.core.converters` documents the functions with which StepUp Core
-  converts the values of its settings and environment variables,
-  so that an extension can use them as validators and when it reads its own variables:
-  `boolean()`, `positive_int()` and `positive_decimal()`.
-  They raise a `StepUpError` for a value they cannot convert.
-  See [`stepup.core.converters`](reference/stepup.core.converters.md).
-
-### Changed
-
-- `stepup config` no longer prints the value of an environment variable
-  unless it is the variable of a setting or a package registered it as not secret.
-  Every other value, including that of an unrecognized `STEPUP_*` variable,
-  is shown as `<set, hidden>`,
-  because a misspelled name may hold a secret.
-  See [Unrecognized Environment Variables](reference/configuration.md#unrecognized-environment-variables).
-
-### Deprecated
-
-- `to_bool()` in `stepup.core.utils` is deprecated in favor of
-  [`boolean()`][stepup.core.converters.boolean] in `stepup.core.converters`.
-
-### Removed
-
-- `CORE_ENV_VARS` and `INTERNAL_ENV_VARS` are removed from `stepup.core.constants`.
-  The variables of StepUp Core are registered like those of an extension,
-  with `overridden=True` for the variables that StepUp sets for every step.
-
-### Fixed
-
-- An unrecognized value of `STEPUP_DEBUG`, e.g. `STEPUP_DEBUG=maybe`,
-  no longer crashes every `stepup` subcommand with a traceback.
-  `stepup config` reports it on the line of the variable,
-  and the other subcommands stop with a short error message.
 
 ## [4.2.0][] - 2026-11-23 {: #v4.2.0 }
 
@@ -2262,9 +2240,7 @@ This release fixes several bugs.
 Initial release
 
 [Unreleased]: https://github.com/reproducible-reporting/stepup-core
-[4.3.0a2]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.0a2
-[4.3.0a1]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.0a1
-[4.3.0a0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.0a0
+[4.3.0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.0
 [4.2.0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.2.0
 [4.1.0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.1.0
 [4.0.3]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.0.3
