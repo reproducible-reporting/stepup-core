@@ -43,6 +43,7 @@ keywords:
   - workflow
   - workflow management
   # snipwise.md END keywords
+doi: 10.5281/zenodo.22018869
 identifiers:
   - type: doi
     value: 10.5281/zenodo.22018869
