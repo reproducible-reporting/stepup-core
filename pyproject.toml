@@ -32,7 +32,6 @@ keywords = [
     # snipwise.md END keywords
 ]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Education",
     "Intended Audience :: Science/Research",
@@ -62,7 +61,6 @@ dependencies = [
 dynamic = ["version"]
 
 [project.optional-dependencies]
-# What the test suite needs, and nothing more.
 # The pytest workflow installs this extra rather than `dev`,
 # because it resolves the oldest supported versions of the direct dependencies,
 # which is only meaningful for packages that the tests actually exercise.
@@ -72,7 +70,7 @@ tests = [
     "pytest-timeout>=2.3.1",
     "pytest-xdist>=3.6.1",
 ]
-# What the documentation examples need, which the smoke workflow runs.
+# For examples and the smoke test workflow:
 examples = [
     "matplotlib>=3.8.0",
     "numpy>=1.26.0",
@@ -124,6 +122,7 @@ status = "stepup.core.cli.status:add_status_subcommand"
 addopts = "-n auto --dist worksteal --strict-markers -W error -W ignore::ResourceWarning"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
 timeout = 15
 # The test modules in subdirectories import helpers from `tests/core_common.py`.
 pythonpath = ["tests"]
