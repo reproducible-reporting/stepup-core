@@ -12,7 +12,6 @@ SPDX-License-Identifier: LGPL-3.0-or-later
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22018869.svg)](https://doi.org/10.5281/zenodo.22018869)
 ![PyPI - Python Version](https://img.shields.io/pypi/pyversions/stepup)
 ![LGPL-3 License](https://img.shields.io/badge/License-LGPL_v3-blue.svg)
-[![CodeFactor](https://www.codefactor.io/repository/github/reproducible-reporting/stepup-core/badge)](https://www.codefactor.io/repository/github/reproducible-reporting/stepup-core)
 
 <!-- snipwise.md BEGIN abstract -->
 StepUp is a dynamic build tool for workflows written in Python.
