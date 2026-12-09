@@ -1,0 +1,45 @@
+ STARTUP │ (Re)initialized boot script
+   PHASE │ build
+   START │ ./plan.py
+ SUCCESS │ ./plan.py
+   START │ echo a > sub/out.txt
+    FAIL │ echo a > sub/out.txt
+──────────────────────────────── Failed command ────────────────────────────────
+echo a > sub/out.txt  # exit=1
+───────────────────────── Expected outputs not created ─────────────────────────
+sub/out.txt
+──────────────────────────────── Standard error ────────────────────────────────
+(stripped)
+────────────────────────────────────────────────────────────────────────────────
+   START │ echo b > sub/deeper/out.txt
+    FAIL │ echo b > sub/deeper/out.txt
+──────────────────────────────── Failed command ────────────────────────────────
+echo b > sub/deeper/out.txt  # exit=1
+───────────────────────── Expected outputs not created ─────────────────────────
+sub/deeper/out.txt
+──────────────────────────────── Standard error ────────────────────────────────
+(stripped)
+────────────────────────────────────────────────────────────────────────────────
+   START │ echo c  # wd=sub/work
+    FAIL │ echo c  # wd=sub/work
+──────────────────────────────── Failed command ────────────────────────────────
+(cd sub/work && echo c)  # exit=1
+──────────────────────────────── Standard error ────────────────────────────────
+(stripped)
+────────────────────────────────────────────────────────────────────────────────
+   START │ ./amend_out.py
+    FAIL │ ./amend_out.py
+──────────────────────────────── Failed command ────────────────────────────────
+./amend_out.py  # exit=1
+───────────────────────── Expected outputs not created ─────────────────────────
+sub/deeper/amended.txt
+──────────────────────────────── Standard error ────────────────────────────────
+(stripped)
+────────────────────────────────────────────────────────────────────────────────
+DIRECTOR │ Ran 5 job(s).
+ WARNING │ 4 step(s) failed.
+ WARNING │ Skipping file cleanup due to incomplete build
+ WARNING │ Check logs: .stepup/fail.log .stepup/warning.log
+   PHASE │ watch
+DIRECTOR │ Wrote graph to current_graph.txt, current_graph_provenance.dot and current_graph_dependency.dot
+DIRECTOR │ See you!

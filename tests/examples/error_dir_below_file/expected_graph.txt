@@ -1,0 +1,73 @@
+root:
+             product   file:plan.py
+             product   step:./plan.py
+
+file:plan.py
+               state = CONFIRMED
+             creator   root:
+                sink   step:./plan.py
+
+step:./plan.py
+               state = SUCCEEDED
+                need = PLAN
+           using_env = STEPUP_PATH_FILTER [dynamic]
+             creator   root:
+              source   file:plan.py
+             product   file:amend_out.py
+             product   file:sub
+             product   step:./amend_out.py
+             product   step:echo a > sub/out.txt
+             product   step:echo b > sub/deeper/out.txt
+             product   step:echo c  # wd=sub/work
+
+file:amend_out.py
+               state = CONFIRMED
+             creator   step:./plan.py
+                sink   step:./amend_out.py
+
+file:sub
+               state = CONFIRMED
+             creator   step:./plan.py
+
+step:echo a > sub/out.txt
+               state = FAILED
+                need = DEFAULT
+             creator   step:./plan.py
+             product   file:sub/out.txt
+                sink   file:sub/out.txt
+
+file:sub/out.txt
+               state = PLANNED
+             creator   step:echo a > sub/out.txt
+              source   step:echo a > sub/out.txt
+
+step:echo b > sub/deeper/out.txt
+               state = FAILED
+                need = DEFAULT
+             creator   step:./plan.py
+             product   file:sub/deeper/out.txt
+                sink   file:sub/deeper/out.txt
+
+file:sub/deeper/out.txt
+               state = PLANNED
+             creator   step:echo b > sub/deeper/out.txt
+              source   step:echo b > sub/deeper/out.txt
+
+step:echo c  # wd=sub/work
+               state = FAILED
+                need = DEFAULT
+             creator   step:./plan.py
+
+step:./amend_out.py
+               state = FAILED
+                need = DEFAULT
+           using_env = STEPUP_PATH_FILTER [dynamic]
+             creator   step:./plan.py
+              source   file:amend_out.py
+             product   file:sub/deeper/amended.txt
+                sink   file:sub/deeper/amended.txt [dynamic]
+
+file:sub/deeper/amended.txt
+               state = PLANNED
+             creator   step:./amend_out.py
+              source   step:./amend_out.py

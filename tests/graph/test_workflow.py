@@ -26,7 +26,7 @@ from stepup.core.enums import (
     Need,
     StepState,
 )
-from stepup.core.exceptions import ConsistencyError, GraphError
+from stepup.core.exceptions import ConsistencyError, GraphError, PathError
 from stepup.core.graph.file import File
 from stepup.core.graph.outcome import ChildOutcome
 from stepup.core.graph.sqlite3 import DBSession
@@ -6005,3 +6005,42 @@ async def test_has_regular_output_under_boundary_sibling_excluded(wfp: Workflow)
         wfp.define_step(plan, "prog", out_paths=["out_debug.txt"])
     async with wfp.db:
         assert wfp.has_regular_output_under("out/") is False
+
+
+async def test_create_dirs(wfs: Workflow, tmp_path, monkeypatch: pytest.MonkeyPatch):
+    """Missing directories and their parents are created and watched, the root is skipped."""
+    monkeypatch.chdir(tmp_path)
+    wfs.create_dirs([".", "sub/deeper", "sub", "other/"])
+    assert Path("sub/deeper").is_dir()
+    assert Path("other").is_dir()
+    watched = []
+    while not wfs.dir_queue.empty():
+        watched.append(wfs.dir_queue.get_nowait())
+    assert watched == ["other", "sub", "sub/deeper"]
+
+
+@pytest.mark.parametrize(
+    ("dirs", "blocked"),
+    [(["sub"], "sub"), (["sub/deeper"], "sub/deeper"), (["a", "sub/x/y"], "sub/x/y")],
+)
+async def test_create_dirs_below_file(
+    wfs: Workflow,
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    dirs: list[str],
+    blocked: str,
+):
+    """A file where a directory is needed gives a `PathError` naming both."""
+    monkeypatch.chdir(tmp_path)
+    Path("sub").write_text("not a directory\n", encoding="utf-8")
+    message = f"Could not create the directory {blocked}: Not a directory: sub"
+    with pytest.raises(PathError, match=f"^{re.escape(message)}$") as excinfo:
+        wfs.create_dirs(dirs)
+    assert isinstance(excinfo.value.__cause__, NotADirectoryError)
+    assert Path("sub").is_file()
+    # The directories before the failing one are created and watched.
+    watched = []
+    while not wfs.dir_queue.empty():
+        watched.append(wfs.dir_queue.get_nowait())
+    assert watched == [path for path in sorted(dirs) if path < blocked]
+    assert all(Path(path).is_dir() for path in watched)

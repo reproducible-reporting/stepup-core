@@ -26,7 +26,7 @@ import attrs
 
 from ..constants import PROGRESS_REFRESH_DELAY
 from ..enums import FileState, HashUpdateCause, StepState, StopLevel
-from ..exceptions import HashCancelledError, WorkAbandonedError
+from ..exceptions import HashCancelledError, PathError, WorkAbandonedError
 from ..graph.file import File
 from ..graph.outcome import ChildOutcome, ResourceUsage
 from ..graph.sqlite3 import DBSession
@@ -860,7 +860,13 @@ class Executor:
         # The step is about to run in its working directory and to write its outputs,
         # which is the moment these directories are needed.
         # Outputs declared later are handled by the `amend_step` RPC.
-        self.workflow.create_dirs([workdir, *(Path(path).parent for path in out_paths + vol_paths)])
+        try:
+            self.workflow.create_dirs(
+                [workdir, *(Path(path).parent for path in out_paths + vol_paths)]
+            )
+        except PathError as exc:
+            self._fail_run_with_message(run, f"{exc}\n")
+            return
 
         env = dict(self.base_env)
         # Apply step-specific overrides first, so the reserved variables below always win.

@@ -108,6 +108,23 @@ def test_main_dest_directory_auto_mode(template_dir: Path):
     assert Path("out/report.tex").read_text(encoding="utf-8") == "Hello Alice!\n"
 
 
+def test_main_dest_missing_directory(template_dir: Path):
+    main(["template.txt", "variables.json", "missing/deeper/hello.txt"])
+    assert Path("missing/deeper/hello.txt").read_text(encoding="utf-8") == "Hello Alice!\n"
+
+
+@pytest.mark.parametrize("dest", ["sub/hello.txt", "sub/deeper/hello.txt", "sub/deeper/"])
+def test_main_dest_below_file(template_dir: Path, capsys: pytest.CaptureFixture, dest: str):
+    Path("sub").write_text("", encoding="utf-8")
+    with pytest.raises(SystemExit) as exc_info:
+        main(["template.txt", "variables.json", dest])
+    assert exc_info.value.code == 1
+    path_out = dest + "template.txt" if dest.endswith("/") else dest
+    message = f"sc-render-jinja: error: Could not write {path_out}: Not a directory: sub"
+    assert capsys.readouterr().err.startswith(message)
+    assert Path("sub").read_text(encoding="utf-8") == ""
+
+
 def test_main_dest_existing_directory_without_slash(
     template_dir: Path, capsys: pytest.CaptureFixture
 ):

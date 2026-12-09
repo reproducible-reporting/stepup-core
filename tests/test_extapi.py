@@ -35,7 +35,9 @@ from stepup.core.extapi import (
     console_script,
     convert_env_var,
     filter_dependencies,
+    prepare_output_file,
     record_subprocess,
+    report_write_error,
     run_subprocess,
     write_step_info,
 )
@@ -635,6 +637,100 @@ def test_check_input_file_fifo(path_tmp: Path):
     assert str(exc_info.value) == f"`tex` must be a regular file, got {path_fifo}."
 
 
+def test_prepare_output_file_nested(monkeypatch: pytest.MonkeyPatch, path_tmp: Path):
+    monkeypatch.chdir(path_tmp)
+    prepare_output_file("a/b/out.txt")
+    assert Path("a/b").is_dir()
+    prepare_output_file("a/b/out.txt")
+    prepare_output_file(path_tmp / "a/c/out.txt")
+    assert Path("a/c").is_dir()
+
+
+def test_prepare_output_file_current_dir(monkeypatch: pytest.MonkeyPatch, path_tmp: Path):
+    monkeypatch.chdir(path_tmp)
+    prepare_output_file("out.txt")
+    assert os.listdir(".") == []
+
+
+@pytest.mark.parametrize(
+    ("path_out", "blocker"),
+    [
+        ("sub/out.txt", "sub"),
+        ("sub/deeper/out.txt", "sub"),
+        ("ok/sub/deeper/out.txt", "ok/sub"),
+    ],
+)
+def test_prepare_output_file_in_the_way(
+    monkeypatch: pytest.MonkeyPatch, path_tmp: Path, path_out: str, blocker: str
+):
+    monkeypatch.chdir(path_tmp)
+    Path("ok").makedirs()
+    Path(blocker).write_text("", encoding="utf-8")
+    with pytest.raises(ReportedError) as exc_info:
+        prepare_output_file(path_out)
+    assert type(exc_info.value) is ReportedError
+    assert str(exc_info.value) == f"Could not write {path_out}: Not a directory: {blocker}"
+    assert isinstance(exc_info.value.__cause__, NotADirectoryError)
+
+
+def test_report_write_error_passes():
+    with report_write_error("out.txt"):
+        pass
+
+
+def test_report_write_error_os_error():
+    with pytest.raises(ReportedError) as exc_info, report_write_error("out.txt"):
+        raise OSError(errno.ENOSPC, "No space left on device")
+    assert str(exc_info.value) == "Could not write out.txt: No space left on device"
+    assert isinstance(exc_info.value.__cause__, OSError)
+
+
+def test_report_write_error_os_error_without_strerror():
+    with pytest.raises(ReportedError) as exc_info, report_write_error("out.txt"):
+        raise OSError("broken")
+    assert str(exc_info.value) == "Could not write out.txt: broken"
+
+
+@pytest.mark.parametrize("filename", ["out.txt", "./out.txt", "sub/../out.txt"])
+def test_report_write_error_same_filename(filename: str):
+    with pytest.raises(ReportedError) as exc_info, report_write_error("out.txt"):
+        raise PermissionError(errno.EACCES, "Permission denied", filename)
+    assert str(exc_info.value) == "Could not write out.txt: Permission denied"
+
+
+def test_report_write_error_same_filename_absolute(monkeypatch: pytest.MonkeyPatch, path_tmp: Path):
+    monkeypatch.chdir(path_tmp)
+    with pytest.raises(ReportedError) as exc_info, report_write_error("out.txt"):
+        raise PermissionError(errno.EACCES, "Permission denied", path_tmp / "out.txt")
+    assert str(exc_info.value) == "Could not write out.txt: Permission denied"
+
+
+def test_report_write_error_other_filename():
+    with pytest.raises(ReportedError) as exc_info, report_write_error("sub/out.txt"):
+        raise FileNotFoundError(errno.ENOENT, "No such file or directory", "sub/tmp.txt")
+    assert str(exc_info.value) == (
+        "Could not write sub/out.txt: No such file or directory: sub/tmp.txt"
+    )
+
+
+@pytest.mark.parametrize("filename", [b"sub/tmp.txt", 3])
+def test_report_write_error_ignored_filename(filename: bytes | int):
+    with pytest.raises(ReportedError) as exc_info, report_write_error("out.txt"):
+        raise OSError(errno.EBADF, "Bad file descriptor", filename)
+    assert str(exc_info.value) == "Could not write out.txt: Bad file descriptor"
+
+
+def test_report_write_error_other_types():
+    with pytest.raises(ReportedError) as exc_info, report_write_error("out.txt", ValueError):
+        raise ValueError("broken")
+    assert str(exc_info.value) == "Could not write out.txt: broken"
+    assert isinstance(exc_info.value.__cause__, ValueError)
+    with pytest.raises(TypeError), report_write_error("out.txt", ValueError):
+        raise TypeError("not reported")
+    with pytest.raises(ValueError), report_write_error("out.txt"):
+        raise ValueError("not reported")
+
+
 @pytest.mark.parametrize("value", [None, 1, 150])
 def test_check_positive_int_valid(value):
     check_positive_int(value, "resolution")
@@ -723,6 +819,23 @@ def test_write_step_info(monkeypatch: pytest.MonkeyPatch, path_tmp, cwd: str):
         out=["extra.txt", "out.txt"],
         abs_workdir=path_tmp / "sub",
     )
+
+
+@pytest.mark.usefixtures("step_in_sub")
+def test_write_step_info_new_dir(monkeypatch: pytest.MonkeyPatch, path_tmp):
+    monkeypatch.chdir(path_tmp / "sub")
+    write_step_info("new/info.json")
+    info = load_step_info("new/info.json")
+    assert info.abs_workdir == path_tmp / "sub"
+
+
+@pytest.mark.usefixtures("step_in_sub")
+def test_write_step_info_in_the_way(monkeypatch: pytest.MonkeyPatch, path_tmp):
+    monkeypatch.chdir(path_tmp / "sub")
+    Path("blocker").write_text("", encoding="utf-8")
+    with pytest.raises(ReportedError) as exc_info:
+        write_step_info("blocker/info.json")
+    assert str(exc_info.value) == "Could not write blocker/info.json: Not a directory: blocker"
 
 
 def test_write_step_info_outside_step(monkeypatch: pytest.MonkeyPatch, path_tmp):

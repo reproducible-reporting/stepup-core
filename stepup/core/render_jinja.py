@@ -17,7 +17,13 @@ import jinja2
 from .api import amend, loadns
 from .constants import DEFAULT_RENDER_JINJA_MODE, LOADNS_EXTENSIONS, RENDER_JINJA_MODES
 from .exceptions import PathError
-from .extapi import check_input_file, console_script, get_local_import_paths
+from .extapi import (
+    check_input_file,
+    console_script,
+    get_local_import_paths,
+    prepare_output_file,
+    report_write_error,
+)
 from .path import (
     Path,
     StrPath,
@@ -39,6 +45,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     check_input_file(args.template, "template")
     for path_variables in args.variables:
         check_input_file(path_variables, "variables")
+    prepare_output_file(args.path_out)
     latex = _resolve_latex(args.mode, args.path_out)
     dir_out = args.path_out.parent.absolute()
     variables = vars(loadns(*args.variables, dir_out=dir_out, do_amend=False))
@@ -47,10 +54,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.json is not None:
         variables.update(args.json)
     result = render_jinja_file(args.template, variables, latex=latex)
-    with open(args.path_out, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(result)
     # A rendered script must remain executable, so the template's mode is copied over.
-    args.path_out.chmod(args.template.stat().st_mode)
+    mode = args.template.stat().st_mode
+    with report_write_error(args.path_out):
+        with open(args.path_out, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(result)
+        args.path_out.chmod(mode)
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:

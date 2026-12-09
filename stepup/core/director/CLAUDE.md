@@ -41,6 +41,10 @@ and the parent directories of its regular and volatile outputs,
 right before launching the command.
 The `amend_step` RPC does the same for outputs declared while the step is already running.
 `Workflow.create_dirs` is the only place that creates a directory for a step.
+When it cannot, e.g. because a file exists where a directory is needed,
+it raises a `PathError`,
+which fails the step without launching its command, or is the reply to `amend()`,
+so the director carries on.
 
 Declaring a file (`_declare_file`, `_resolve_supply_file`), registering a glob pattern
 and repopulating the directory queue at startup all merely *watch* a directory

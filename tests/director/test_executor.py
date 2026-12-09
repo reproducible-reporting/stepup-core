@@ -17,7 +17,7 @@ import stepup.core.launch.worker as worker_mod
 from stepup.core.director.executor import Executor, NoOverwriteDict, Run
 from stepup.core.director.hash_queue import HashJob
 from stepup.core.enums import HashUpdateCause, Need, StepState, StopLevel
-from stepup.core.exceptions import HashCancelledError
+from stepup.core.exceptions import HashCancelledError, PathError
 from stepup.core.graph.file import File, FileState
 from stepup.core.graph.outcome import ChildOutcome, ResourceUsage
 from stepup.core.graph.step import Step
@@ -368,6 +368,30 @@ async def test_run_command_not_started_after_kill(monkeypatch: pytest.MonkeyPatc
     assert run.outcome.returncode == 1
     assert "not started" in run.outcome.stderr
     assert 24 not in executor.running
+
+
+async def test_run_command_not_started_without_dirs(monkeypatch: pytest.MonkeyPatch):
+    """A step whose directories cannot be created fails without launching its command."""
+    message = "Could not create the directory sub/deeper: Not a directory: sub"
+
+    def create_dirs(paths):
+        raise PathError(message) from NotADirectoryError(20, "Not a directory", "sub")
+
+    workflow = SimpleNamespace(create_dirs=create_dirs, infra_env={})
+    executor = _make_executor(reporter=_FakeReporter(), db=_NullDB(), workflow=workflow)
+    run = _make_command_run(25)
+
+    async def forbidden_launch_command(*args, **kwargs):
+        raise AssertionError("No command may start without its directories.")
+
+    monkeypatch.setattr("stepup.core.director.executor.launch_command", forbidden_launch_command)
+    await executor._run_command(run)
+
+    assert run.success is False
+    assert run.outcome.returncode == 1
+    assert run.outcome.stdout == ""
+    assert run.outcome.stderr == f"{message}\n"
+    assert 25 not in executor.running
 
 
 async def test_base_env_applies_overlay_of_workflow(wfs: Workflow, monkeypatch):

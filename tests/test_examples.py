@@ -119,6 +119,7 @@ EXAMPLES = [
     "error_debug_traceback",
     "error_detach_running",
     "error_detach_running_amend",
+    "error_dir_below_file",
     "error_env_var",
     "error_main_fails",
     "error_output_becomes_dir",

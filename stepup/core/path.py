@@ -11,6 +11,7 @@ Three members of this module are useful in `plan.py` files:
 All other members are meant for developers of StepUp extension packages.
 """
 
+import errno
 import functools
 import ntpath
 import os
@@ -36,6 +37,7 @@ __all__ = (
     "coerce_paths2",
     "coerce_str",
     "dir_range_upper",
+    "ensure_dir",
     "format_local_executable",
     "get_affixes",
     "get_here",
@@ -371,6 +373,58 @@ def parent_dir(path: StrPath) -> str:
         never empty and without a trailing separator.
     """
     return str(coerce_path(path).parent) or "."
+
+
+def ensure_dir(path: StrPath) -> None:
+    """Create a directory and its missing parents, and do nothing when the directory exists.
+
+    Unlike `makedirs_p()` of `path.Path`,
+    this function does not succeed when `path` exists but is not a directory,
+    and it raises the same error on every platform
+    when something other than a directory exists at that path or at one of its parents.
+
+    Parameters
+    ----------
+    path
+        The directory to create.
+        A symbolic link to a directory counts as a directory.
+
+    Raises
+    ------
+    NotADirectoryError
+        When `path` or one of its parents exists but is not a directory,
+        e.g. a file or a dangling symbolic link.
+        Its `errno` is `errno.ENOTDIR`, its `strerror` is `Not a directory`,
+        and its `filename` is the path that is not a directory, as a `str` spelled with `/`,
+        which is relative when `path` is relative.
+    OSError
+        Any other error of the operating system,
+        e.g. a `PermissionError` when a parent is read-only.
+    """
+    path = coerce_path(path)
+    try:
+        os.makedirs(path, exist_ok=True)
+    except OSError as exc:
+        blocker = _find_non_directory(path)
+        if blocker is None:
+            raise
+        raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), str(blocker)) from exc
+
+
+def _find_non_directory(path: Path) -> Path | None:
+    """Return `path` or its nearest existing ancestor when that is not a directory.
+
+    The walk stops at the first path that exists, without following a symbolic link,
+    because the operating system could only reach that path through directories.
+    The result is `None` when that path is a directory, or when no such path is found.
+    """
+    while True:
+        if path.module.lexists(path):
+            return None if path.is_dir() else path
+        parent = path.parent
+        if parent in ("", path):
+            return None
+        path = parent
 
 
 def lower_extension(path: StrPath) -> str:

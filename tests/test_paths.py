@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 """Tests for stepup.core.path."""
 
+import errno
 import ntpath
 import os
 import pathlib
@@ -26,6 +27,7 @@ from stepup.core.path import (
     coerce_paths2,
     coerce_str,
     dir_range_upper,
+    ensure_dir,
     get_affixes,
     get_here,
     get_root,
@@ -428,6 +430,102 @@ def test_dir_range_upper(path, expected):
     assert path < upper  # the directory node itself is in range
     assert path <= f"{path}sub/file.txt" < upper
     assert not (path <= path[:-1] + "_sibling" < upper)
+
+
+def test_ensure_dir(monkeypatch: pytest.MonkeyPatch, path_tmp: Path):
+    monkeypatch.chdir(path_tmp)
+    ensure_dir("a/b/c")
+    assert Path("a/b/c").is_dir()
+    ensure_dir("a/b/c")
+    ensure_dir(pathlib.Path("a/b/d"))
+    assert Path("a/b/d").is_dir()
+    ensure_dir(path_tmp / "a/e/")
+    assert Path("a/e").is_dir()
+
+
+def _check_not_a_directory(exc_info: pytest.ExceptionInfo, filename: str):
+    """Check every attribute of the error, which must be the same on all platforms."""
+    assert exc_info.type is NotADirectoryError
+    assert exc_info.value.errno == errno.ENOTDIR
+    assert exc_info.value.strerror == "Not a directory"
+    assert exc_info.value.filename == filename
+    assert type(exc_info.value.filename) is str
+    assert str(exc_info.value) == f"[Errno {errno.ENOTDIR}] Not a directory: {filename!r}"
+
+
+@pytest.mark.parametrize(
+    ("dir_path", "blocker"),
+    [
+        ("sub", "sub"),
+        ("sub/", "sub"),
+        ("sub/deeper", "sub"),
+        ("sub/deeper/deepest", "sub"),
+        (pathlib.PurePath("sub", "deeper"), "sub"),
+        ("ok/sub/deeper", "ok/sub"),
+    ],
+)
+def test_ensure_dir_file_in_the_way(
+    monkeypatch: pytest.MonkeyPatch, path_tmp: Path, dir_path: str | pathlib.PurePath, blocker: str
+):
+    monkeypatch.chdir(path_tmp)
+    Path("ok").makedirs()
+    Path(blocker).write_text("", encoding="utf-8")
+    with pytest.raises(OSError) as exc_info:
+        ensure_dir(dir_path)
+    _check_not_a_directory(exc_info, blocker)
+
+
+def test_ensure_dir_absolute(path_tmp: Path):
+    (path_tmp / "sub").write_text("", encoding="utf-8")
+    with pytest.raises(OSError) as exc_info:
+        ensure_dir(path_tmp / "sub/deeper")
+    _check_not_a_directory(exc_info, str(path_tmp / "sub"))
+
+
+@pytest.mark.requires_symlinks
+def test_ensure_dir_symlink_to_dir(monkeypatch: pytest.MonkeyPatch, path_tmp: Path):
+    monkeypatch.chdir(path_tmp)
+    Path("real").makedirs()
+    Path("link").symlink_to("real", target_is_directory=True)
+    ensure_dir("link")
+    ensure_dir("link/sub")
+    assert Path("real/sub").is_dir()
+
+
+@pytest.mark.requires_symlinks
+@pytest.mark.parametrize(("dir_path", "blocker"), [("link", "link"), ("link/sub", "link")])
+def test_ensure_dir_dangling_symlink(
+    monkeypatch: pytest.MonkeyPatch, path_tmp: Path, dir_path: str, blocker: str
+):
+    monkeypatch.chdir(path_tmp)
+    Path("link").symlink_to("missing", target_is_directory=True)
+    with pytest.raises(OSError) as exc_info:
+        ensure_dir(dir_path)
+    _check_not_a_directory(exc_info, blocker)
+
+
+@pytest.mark.requires_symlinks
+def test_ensure_dir_symlink_to_file(monkeypatch: pytest.MonkeyPatch, path_tmp: Path):
+    monkeypatch.chdir(path_tmp)
+    Path("file").write_text("", encoding="utf-8")
+    Path("link").symlink_to("file")
+    with pytest.raises(OSError) as exc_info:
+        ensure_dir("link/sub")
+    _check_not_a_directory(exc_info, "link")
+
+
+@pytest.mark.requires_file_modes
+def test_ensure_dir_read_only_parent(monkeypatch: pytest.MonkeyPatch, path_tmp: Path):
+    monkeypatch.chdir(path_tmp)
+    Path("parent").makedirs()
+    Path("parent").chmod(0o555)
+    try:
+        if os.access("parent", os.W_OK):
+            pytest.skip("Permission bits do not apply to this user, e.g. root.")
+        with pytest.raises(PermissionError):
+            ensure_dir("parent/sub")
+    finally:
+        Path("parent").chmod(0o755)
 
 
 def test_make_path_out():

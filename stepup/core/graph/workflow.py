@@ -28,7 +28,7 @@ from ..enums import (
     Need,
     StepState,
 )
-from ..exceptions import ConsistencyError, GraphError
+from ..exceptions import ConsistencyError, GraphError, PathError
 from ..hash import FileHash, fmt_short_digest
 from ..nglob import (
     NamedGlob,
@@ -37,7 +37,7 @@ from ..nglob import (
     glob_base_dir,
     has_any_wildcards,
 )
-from ..path import Path, dir_range_upper, parent_dir
+from ..path import Path, dir_range_upper, ensure_dir, parent_dir
 from ..utils import is_debug
 from .file import REGULAR_OUTPUT_WHERE, File
 from .sqlite3 import prefix_clause
@@ -2951,11 +2951,27 @@ class Workflow(Trellis):
         Call this right before a step needs them,
         so a directory is only created when something is actually going to use it.
         The root directory is silently skipped: it always exists and is watched at startup.
+
+        Raises
+        ------
+        PathError
+            When a directory cannot be created,
+            e.g. because a file exists where a directory is needed.
+            Its message names that directory and the reason,
+            and its `__cause__` is the original `OSError`.
+            The directories before it, in sorted order, are created and watched.
         """
         dirs = {Path(path).normpath() for path in paths}
         dirs.discard(Path("."))
         for path in sorted(dirs):
-            path.makedirs_p()
+            try:
+                ensure_dir(path)
+            except OSError as exc:
+                if exc.strerror is None or exc.filename is None:
+                    reason = str(exc)
+                else:
+                    reason = f"{exc.strerror}: {exc.filename}"
+                raise PathError(f"Could not create the directory {path}: {reason}") from exc
             self.watch_dir(path)
 
     def mark_dir_to_be_deleted(self, path: str):

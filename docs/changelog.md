@@ -19,6 +19,47 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
+## [4.3.1][] - 2026-12-09 {: #v4.3.1 }
+
+This bugfix release adds a workaround for Python issue
+[87038](https://github.com/python/cpython/issues/87038),
+which is considered a feature of Python.
+
+### Added
+
+- The new function `ensure_dir()` in `stepup.core.path` creates a directory and its parents.
+  Unlike `makedirs_p()` of `path.Path`, it rejects a file or a dangling symbolic link
+  in place of the directory or one of its parents.
+  It then raises a `NotADirectoryError` that names that path,
+  with the same message on every platform.
+  See [`stepup.core.path`](reference/stepup.core.path.md).
+- The new functions `prepare_output_file()` and `report_write_error()` in `stepup.core.extapi`
+  help console scripts of extension packages to write their outputs.
+  The first creates the directory of an output file, also when the script is run by hand,
+  and the second wraps the code that writes the output.
+  Both report a failure as a message without a traceback,
+  e.g. `Could not write sub/out.txt: Not a directory: sub`.
+  See [Writing Output Files](extending/console_scripts.md#writing-output-files).
+
+### Changed
+
+- `write_step_info()` in `stepup.core.extapi` creates the directory of the step info file,
+  and reports a failure to write it as a message instead of a traceback,
+  so console scripts do not need `prepare_output_file()` for this file.
+
+### Fixed
+
+- A step whose working directory or output directory cannot be created,
+  e.g. because a file exists where a directory is needed,
+  fails before its command runs,
+  with a message that names the directory and the reason, the same on every platform.
+  Before, the director crashed,
+  or, for a file in place of the directory of an output, ran the command anyway.
+  When the output is declared with `amend()`, the running step receives this message
+  as a `PathError`, instead of an `RPCError` with the traceback of the director.
+- `sc-render-jinja` creates the directory of its output when it is run by hand,
+  and reports an output that it cannot write with a message instead of a traceback.
+
 ## [4.3.0][] - 2026-12-04 {: #v4.3.0 }
 
 The main goal of StepUp Core 4.3 is to improve the infrastructure for extension packages.
@@ -2240,6 +2281,7 @@ This release fixes several bugs.
 Initial release
 
 [Unreleased]: https://github.com/reproducible-reporting/stepup-core
+[4.3.1]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.1
 [4.3.0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.0
 [4.2.0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.2.0
 [4.1.0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.1.0

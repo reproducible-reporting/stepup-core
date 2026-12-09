@@ -7,6 +7,7 @@ They are meant for authors of new StepUp extensions
 who need to interact with the director or filter step dependencies.
 """
 
+import contextlib
 import functools
 import hashlib
 import math
@@ -26,7 +27,17 @@ from .exceptions import (
     ReportedError,
     StepUpError,
 )
-from .path import Path, StrPath, coerce_path, get_here, get_root, get_stepup_root, translate
+from .path import (
+    Path,
+    StrPath,
+    coerce_path,
+    ensure_dir,
+    get_here,
+    get_root,
+    get_stepup_root,
+    parent_dir,
+    translate,
+)
 from .platform.popen import popen_args
 from .stepinfo import StepInfo, dump_step_info
 from .utils import extract_env_overrides, is_debug, parse_path_filter, truncate_output
@@ -42,7 +53,9 @@ __all__ = (
     "convert_env_var",
     "filter_dependencies",
     "get_local_import_paths",
+    "prepare_output_file",
     "record_subprocess",
+    "report_write_error",
     "run_subprocess",
     "write_step_info",
 )
@@ -163,6 +176,80 @@ def check_input_file(path: StrPath, name: str) -> None:
         raise PathError(f"`{name}` must be a file, got the directory {path}.")
     if not path.is_file():
         raise PathError(f"`{name}` must be a regular file, got {path}.")
+
+
+def prepare_output_file(path_out: StrPath) -> None:
+    """Create the directory of an output file of a console script, unless it exists.
+
+    Call this in `main()` of a console script before the work starts,
+    for every file that the script writes.
+    StepUp creates the directories of the outputs of a step before the step runs,
+    but not when the script is run by hand,
+    nor for outputs that the step only declares when it runs.
+
+    Parameters
+    ----------
+    path_out
+        The output file.
+
+    Raises
+    ------
+    ReportedError
+        When the directory cannot be created,
+        e.g. because the directory or one of its parents exists but is not a directory.
+        The message names the output file and the path that is not a directory,
+        as explained in [`report_write_error()`][stepup.core.extapi.report_write_error].
+    """
+    with report_write_error(path_out):
+        ensure_dir(parent_dir(path_out))
+
+
+@contextlib.contextmanager
+def report_write_error(path_out: StrPath, *exc_types: type[Exception]) -> Iterator[None]:
+    """Turn an error while writing an output file into a `ReportedError`.
+
+    Wrap the code that writes an output file of a console script in this context manager,
+    so that an error of the operating system, e.g. a full disk,
+    is reported as a message instead of a traceback.
+
+    The message has the form `Could not write <path_out>: <reason>`,
+    where `<reason>` is the `strerror` of an `OSError`, or the string of any other exception.
+    When the `filename` of an `OSError` is not `path_out`,
+    it is appended as `: <filename>`, e.g. `Could not write sub/out.pdf: Not a directory: sub`,
+    so that the message names the path that the operating system rejected.
+
+    Parameters
+    ----------
+    path_out
+        The output file, which is named in the error message.
+    exc_types
+        Exception types to report in addition to `OSError`,
+        for libraries that raise their own exceptions for I/O errors.
+
+    Raises
+    ------
+    ReportedError
+        When the context raises an `OSError` or one of the `exc_types`.
+        The original exception is its `__cause__`.
+    """
+    try:
+        yield
+    except (OSError, *exc_types) as exc:
+        path_out = coerce_path(path_out)
+        reason = str(exc)
+        if isinstance(exc, OSError):
+            if exc.strerror:
+                reason = exc.strerror
+            if isinstance(exc.filename, (str, os.PathLike)):
+                filename = coerce_path(exc.filename)
+                if _absnorm(filename) != _absnorm(path_out):
+                    reason = f"{reason}: {filename}"
+        raise ReportedError(f"Could not write {path_out}: {reason}") from exc
+
+
+def _absnorm(path: Path) -> Path:
+    """Spell a path so that two spellings of the same path compare equal, without the disk."""
+    return path.absolute().normpath()
 
 
 #
@@ -625,6 +712,7 @@ def write_step_info(path_info: StrPath, *infos: StepInfo, exclude: Iterable[StrP
     those amended so far by the current process, and those in `infos`,
     except for the step info file itself and the paths in `exclude`.
     Volatile outputs are never listed, because their contents are not reproducible.
+    The directory of the step info file is created when it does not exist yet.
     In a console script, call [`check_in_step()`][stepup.core.extapi.check_in_step]
     before the work starts, so that a script run by hand fails early.
 
@@ -644,6 +732,10 @@ def write_step_info(path_info: StrPath, *infos: StepInfo, exclude: Iterable[StrP
     ------
     StepUpError
         When the current process is not a step.
+    ReportedError
+        When the step info file cannot be written,
+        with a message as explained in
+        [`report_write_error()`][stepup.core.extapi.report_write_error].
 
     Notes
     -----
@@ -654,7 +746,9 @@ def write_step_info(path_info: StrPath, *infos: StepInfo, exclude: Iterable[StrP
     info.inp = [path for path in info.inp if path not in excluded]
     info.out = [path for path in info.out if path not in excluded]
     info.vol = []
-    dump_step_info(path_info, info)
+    prepare_output_file(path_info)
+    with report_write_error(path_info):
+        dump_step_info(path_info, info)
 
 
 #

@@ -252,6 +252,12 @@ class DirectorHandler:
         -------
         carry_on
             Whether the step is still runnable after amending.
+
+        Raises
+        ------
+        PathError
+            When the directory of a new output cannot be created.
+            The amendment is kept, as for any other failure of the step.
         """
         async with self.db:
             step = self.scheduler.get_job_step(job_i)
@@ -263,9 +269,6 @@ class DirectorHandler:
                 vol_paths=vol_paths,
                 ran_concurrently=self.scheduler.ran_concurrently,
             )
-        # The step is still running and may write the new outputs as soon as this call returns,
-        # so their directories are created here rather than when the step was dispatched.
-        self.workflow.create_dirs(Path(path).parent for path in chain(out_paths, vol_paths))
         if to_check:
             checked_paths = set(to_check)
             await self.builder.run_promoted_hash_jobs(to_check)
@@ -275,7 +278,14 @@ class DirectorHandler:
                     if file.get_state() not in (FileState.CONFIRMED, FileState.BUILT):
                         unavailable.add(path)
         carry_on = len(unavailable) == 0 and len(unfresh) == 0
-        if not carry_on:
+        if carry_on:
+            # The step may write the new outputs as soon as this call returns,
+            # so their directories are created here rather than when the step was dispatched.
+            # A deferred step stops instead and creates them when it runs again.
+            # This comes last, because a `PathError` raised here is the reply to the step,
+            # and the work above must not be skipped by it.
+            self.workflow.create_dirs(Path(path).parent for path in chain(out_paths, vol_paths))
+        else:
             self.executor.defer(job_i, unavailable=unavailable, unfresh=unfresh)
         return carry_on
 

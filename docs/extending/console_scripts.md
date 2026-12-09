@@ -208,6 +208,47 @@ and is normally raised through the functions of an `api` module.
 Errors in the command line are reported with `parser.error()`,
 as shown in [Command-Line Arguments](#command-line-arguments).
 
+### Writing Output Files
+
+StepUp creates the directories of the outputs of a step before the step runs,
+but not when the script is run by hand,
+nor for outputs that the step only declares when it runs.
+Writing an output may also fail for reasons outside the script,
+e.g. a file in place of a directory or a full disk.
+`main()` therefore calls [`prepare_output_file()`][stepup.core.extapi.prepare_output_file]
+for every output file before the work starts,
+and wraps the code that writes it in
+[`report_write_error()`][stepup.core.extapi.report_write_error]:
+
+```python
+from stepup.core.extapi import (
+    check_input_file,
+    console_script,
+    prepare_output_file,
+    report_write_error,
+)
+
+
+@console_script("my-prog")
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the `my-prog` console script."""
+    args = parse_args(argv)
+    check_input_file(args.txt, "txt")
+    prepare_output_file(args.path_out)
+    ...
+    with (
+        report_write_error(args.path_out),
+        open(args.path_out, "w", encoding="utf-8", newline="\n") as fh,
+    ):
+        fh.write(result)
+```
+
+Both raise a `ReportedError` with a message such as
+`Could not write sub/deeper/out.txt: Not a directory: sub`,
+which names the output and, when it differs, the path that the operating system rejected.
+`report_write_error()` takes extra exception types after the output file,
+for libraries that raise their own exceptions for I/O errors.
+
 ## Step Info Files
 
 An API function with the option `path_info` lets the step write its dependencies to a file,
@@ -228,7 +269,9 @@ because the dependencies declared in the plan are unknown when the script is run
 `main()` checks this with [`check_in_step()`][stepup.core.extapi.check_in_step]
 before the work starts,
 and writes the file with [`write_step_info()`][stepup.core.extapi.write_step_info]
-after the work is done:
+after the work is done.
+The step info file is the exception to [Writing Output Files](#writing-output-files),
+because `write_step_info()` creates its directory and reports a failure to write it:
 
 ```python
 from stepup.core.extapi import check_in_step, console_script, write_step_info
