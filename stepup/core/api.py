@@ -130,10 +130,12 @@ logger = logging.getLogger(__name__)
 # instead of being read from the environment, where they may be out of date.
 _COMPUTED_ENV_VARS = {"HERE": get_here, "ROOT": get_root}
 
-# The `command` argument of `step()`, `run()` and `plan()`:
-# either a path-like object holding the command text,
-# or a callable that builds the command text from the step's own paths.
 CommandArg = StrPath | Callable[..., StrPath]
+"""The type of the `command` argument of `step()`, `run()` and `plan()`.
+
+It is either a path-like object holding the command text,
+or a callable that builds the command text from the step's own paths.
+"""
 
 
 #

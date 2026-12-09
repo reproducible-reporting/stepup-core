@@ -33,6 +33,8 @@ may undergo larger changes and are not intended to be API stable.
 
 ### ::: stepup.core.api.shq
 
+### ::: stepup.core.api.CommandArg
+
 ## Composite API
 
 ### ::: stepup.core.api.run
@@ -71,3 +73,7 @@ which builds on this module and therefore cannot be imported by it.
 ### ::: stepup.core.api.AmendTracker
 
 ### ::: stepup.core.api.get_amended_info
+
+### ::: stepup.core.api.get_rpc_client
+
+### ::: stepup.core.api.get_job_i

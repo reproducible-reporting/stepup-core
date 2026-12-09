@@ -19,6 +19,10 @@ These functions are not intended for use in `plan.py` files.
 
 ## ::: stepup.core.extapi.check_input_file
 
+## ::: stepup.core.extapi.prepare_output_file
+
+## ::: stepup.core.extapi.report_write_error
+
 ## ::: stepup.core.extapi.check_positive_int
 
 ## ::: stepup.core.extapi.check_non_negative_int
