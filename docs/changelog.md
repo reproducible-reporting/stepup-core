@@ -19,6 +19,10 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
+(no changes yet)
+
+## [4.3.2][] - 2026-12-10 {: #v4.3.2 }
+
 ### Fixed
 
 - The items of `STEPUP_PATH_FILTER` match whole path components,
@@ -2294,6 +2298,7 @@ This release fixes several bugs.
 Initial release
 
 [Unreleased]: https://github.com/reproducible-reporting/stepup-core
+[4.3.2]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.2
 [4.3.1]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.1
 [4.3.0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.3.0
 [4.2.0]: https://github.com/reproducible-reporting/stepup-core/releases/tag/v4.2.0
