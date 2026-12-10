@@ -193,23 +193,21 @@ and cannot be configured through config files or command-line options.
     for determining whether to retain or ignore an automatically detected dependency.
     The items are separated by a colon on POSIX systems and by a semicolon on Windows,
     as in `PATH`.
-    Each item starts with a `+` or `-` sign, followed by a path prefix to be used for matching.
+    Each item starts with a `+` or `-` sign, followed by the path of a file or a directory.
+    An item matches that path and, for a directory, every path inside it.
     The items in the filter are processed in order, and the first match determines the action.
-    If the matching path prefix is preceded by a `-`, the dependency is ignored.
-    If it is preceded by a `+`, the dependency is retained and rewritten relative to `${STEPUP_ROOT}`.
+    If the matching item starts with a `-`, the dependency is ignored.
+    If it starts with a `+`, the dependency is retained and rewritten relative to `${STEPUP_ROOT}`.
     A path in the filter can be absolute or relative to `${STEPUP_ROOT}`,
-    but matching is always done based on absolute paths.
-    A prefix is matched as a plain string, not as a sequence of path components,
-    so a filter item also matches paths whose first differing character is not a separator.
-    For example, `-venv` ignores dependencies under `venv` and under `venv311`,
-    which is convenient when several virtual environments sit next to each other,
-    but `+data` also retains dependencies under `database`.
-    A trailing separator does not restrict an item to one directory,
-    because it is removed when the prefix is resolved to an absolute path.
+    but matching is always done based on absolute paths, after resolving symbolic links.
+    Paths are compared as whole components,
+    so `-venv` ignores dependencies under `venv` but not under `venv311` or `venv-old`,
+    and `+data` does not retain dependencies under `database`.
+    Several virtual environments next to each other need one item each.
 
     The default is `-.venv:-venv:-.tox:-.nox:-.direnv:-.pixi:-node_modules`,
     which ignores the top-level directories in which tools install dependencies.
-    Because every prefix is anchored at `${STEPUP_ROOT}`,
+    Because every relative item is anchored at `${STEPUP_ROOT}`,
     the default cannot ignore an environment nested deeper in the tree,
     such as `packages/foo/.venv`.
     Setting this variable replaces the default in full,

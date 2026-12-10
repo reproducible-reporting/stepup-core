@@ -19,6 +19,19 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
+### Fixed
+
+- The items of `STEPUP_PATH_FILTER` match whole path components,
+  i.e. the path an item names and every path inside it.
+  Before, an item matched as a plain string prefix,
+  so `+data` also retained dependencies under `database`,
+  and `-venv` also ignored those under `venv311`.
+  An unintended consequences was that a directory next to `${STEPUP_ROOT}`
+  whose name starts with that of the project directory,
+  e.g. `proj-ext` next to `proj`, counted as part of the project.
+- An absolute item of `STEPUP_PATH_FILTER` that passes through a symbolic link
+  is resolved like a relative one, and therefore matches the dependencies it points to.
+
 ## [4.3.1][] - 2026-12-09 {: #v4.3.1 }
 
 This bugfix release adds a workaround for Python issue

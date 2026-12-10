@@ -164,7 +164,7 @@ def test_filter_dependencies_relative1(monkeypatch, path_tmp):
     monkeypatch.setenv("STEPUP_ROOT", path_tmp)
     rel_paths = ["foo.txt", "venv/mod.py", "venv2/bar.py", "egg.py"]
     with contextlib.chdir(path_tmp):
-        assert filter_dependencies(rel_paths) == {"foo.txt", "egg.py"}
+        assert filter_dependencies(rel_paths) == {"foo.txt", "venv2/bar.py", "egg.py"}
 
 
 def test_filter_dependencies_default_ignores(monkeypatch, path_tmp):
@@ -177,11 +177,14 @@ def test_filter_dependencies_default_ignores(monkeypatch, path_tmp):
         ".direnv/python-3.13/mod.py",
         ".pixi/envs/default/mod.py",
         "node_modules/pkg/index.js",
-        # Names that share a prefix with an ignored item, but are not ignored.
+        # Names that start like an ignored item, but are not ignored.
         "tox.ini",
         "noxfile.py",
         ".envrc",
         "environment.yml",
+        "venv311/mod.py",
+        ".venv-old/mod.py",
+        "node_modules.txt",
         "build/out.txt",
     ]
     with contextlib.chdir(path_tmp):
@@ -190,6 +193,9 @@ def test_filter_dependencies_default_ignores(monkeypatch, path_tmp):
             "noxfile.py",
             ".envrc",
             "environment.yml",
+            "venv311/mod.py",
+            ".venv-old/mod.py",
+            "node_modules.txt",
             "build/out.txt",
         }
 
@@ -201,6 +207,73 @@ def test_filter_dependencies_relative2(monkeypatch, path_tmp):
     with contextlib.chdir(path_tmp / "project/sub"):
         rel_paths = ["foo", "../../external/bar", "../../egg", "../../other/spam"]
         assert filter_dependencies(rel_paths) == {"foo", "../../external/bar"}
+
+
+def test_filter_dependencies_sibling_of_root(monkeypatch, path_tmp):
+    """A directory whose name starts with that of the root is not inside the root."""
+    (path_tmp / "proj").makedirs()
+    (path_tmp / "proj-ext").makedirs()
+    monkeypatch.setenv("STEPUP_ROOT", path_tmp / "proj")
+    monkeypatch.delenv("STEPUP_PATH_FILTER", raising=False)
+    abs_paths = [path_tmp / "proj/foo.py", path_tmp / "proj-ext/bar.py"]
+    monkeypatch.chdir(path_tmp / "proj")
+    assert filter_dependencies(abs_paths) == {"foo.py"}
+
+
+@pytest.mark.parametrize("suffix", ["", "/"])
+def test_filter_dependencies_sibling_of_item(monkeypatch, path_tmp, suffix):
+    """An item does not match a sibling whose name starts with that of the item."""
+    (path_tmp / "proj").makedirs()
+    monkeypatch.setenv("STEPUP_ROOT", path_tmp / "proj")
+    items = [f"+{path_tmp}/pkgs{suffix}", f"-data{suffix}", f"+../ext{suffix}"]
+    monkeypatch.setenv("STEPUP_PATH_FILTER", os.pathsep.join(items))
+    abs_paths = [
+        path_tmp / "pkgs/helper.py",
+        path_tmp / "pkgs-old/helper.py",
+        path_tmp / "proj/data/raw.csv",
+        path_tmp / "proj/database/db.sqlite",
+        path_tmp / "ext/mod.py",
+        path_tmp / "ext2/mod.py",
+    ]
+    monkeypatch.chdir(path_tmp / "proj")
+    assert filter_dependencies(abs_paths) == {
+        "../pkgs/helper.py",
+        "database/db.sqlite",
+        "../ext/mod.py",
+    }
+
+
+def test_filter_dependencies_file_item(monkeypatch, path_tmp):
+    """An item naming a file matches that file only."""
+    monkeypatch.setenv("STEPUP_ROOT", path_tmp)
+    monkeypatch.setenv("STEPUP_PATH_FILTER", "-config.py")
+    rel_paths = ["config.py", "config.py.bak", "config.pyc"]
+    with contextlib.chdir(path_tmp):
+        assert filter_dependencies(rel_paths) == {"config.py.bak", "config.pyc"}
+
+
+@pytest.mark.requires_symlinks
+def test_filter_dependencies_symlink_item(monkeypatch, path_tmp):
+    """An absolute item through a symbolic link matches the paths it points to."""
+    (path_tmp / "proj").makedirs()
+    (path_tmp / "real/pkgs").makedirs()
+    os.symlink(path_tmp / "real", path_tmp / "link", target_is_directory=True)
+    monkeypatch.setenv("STEPUP_ROOT", path_tmp / "proj")
+    monkeypatch.setenv("STEPUP_PATH_FILTER", f"+{path_tmp}/link/pkgs")
+    abs_paths = [path_tmp / "real/pkgs/helper.py", path_tmp / "real/other.py"]
+    monkeypatch.chdir(path_tmp / "proj")
+    assert filter_dependencies(abs_paths) == {"../real/pkgs/helper.py"}
+
+
+def test_filter_dependencies_root_is_filesystem_root(monkeypatch):
+    """A root that already ends with a separator, like `/`, retains every path below it."""
+    path = Path(__file__).realpath()
+    root = path
+    while root.parent != root:
+        root = root.parent
+    monkeypatch.setenv("STEPUP_ROOT", root)
+    monkeypatch.setenv("STEPUP_PATH_FILTER", "")
+    assert filter_dependencies([path]) == {path.relpath(Path.cwd().realpath())}
 
 
 def test_run_subprocess_records_success(monkeypatch):

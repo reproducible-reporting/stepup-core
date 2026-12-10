@@ -774,10 +774,10 @@ because StepUp may be the tool creating them.
 def filter_dependencies(paths: Iterable[StrPath]) -> set[Path]:
     """Select the paths retained by `${STEPUP_PATH_FILTER}`.
 
-    A filter item matches as a plain string prefix of the absolute path,
-    not as a sequence of path components,
-    so the default item `-venv` also ignores paths under `venv2`.
-    Because a prefix is anchored at `${STEPUP_ROOT}`,
+    A filter item matches the path it names and every path inside it,
+    compared as whole path components:
+    the default item `-venv` ignores paths under `venv`, but not those under `venv2`.
+    Because a relative item is anchored at `${STEPUP_ROOT}`,
     the default `DEFAULT_PATH_FILTER` only covers top-level directories.
 
     Parameters
@@ -803,23 +803,25 @@ def filter_dependencies(paths: Iterable[StrPath]) -> set[Path]:
     filter_str = getenv("STEPUP_PATH_FILTER", DEFAULT_PATH_FILTER)
     # The appended item is the first catch-all rule: retain everything under `${STEPUP_ROOT}`.
     # The second one, ignore everything else, is what happens to a path that matches no rule.
-    # It cannot be written as a prefix, because absolute paths have no common prefix on Windows.
+    # It cannot be written as an item, because absolute paths have no common ancestor on Windows.
     filter_str += os.pathsep + "+."
     rules = []
     stepup_root = get_stepup_root()
-    for keep, prefix_str in parse_path_filter(filter_str):
-        prefix = Path(prefix_str)
-        if not prefix.isabs():
-            prefix = (stepup_root / prefix).realpath()
-        rules.append((prefix, keep))
+    for keep, item in parse_path_filter(filter_str):
+        # An absolute item replaces the root when joined.
+        # Items are resolved like the paths below, so that symbolic links do not prevent a match.
+        top = (stepup_root / item).realpath()
+        # A file system root, such as `/` or `C:/`, already ends with a separator.
+        inside = top if top.endswith("/") else top + "/"
+        rules.append((top, inside, keep))
 
     # Filter paths according to the rules.
     result = set()
     realpwd = Path.cwd().realpath()
     for path in paths:
         abspath = Path(path).realpath()
-        for prefix, keep in rules:
-            if abspath.startswith(prefix):
+        for top, inside, keep in rules:
+            if abspath == top or abspath.startswith(inside):
                 if keep:
                     result.add(abspath.relpath(realpwd))
                 break
