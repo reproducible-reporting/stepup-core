@@ -640,10 +640,15 @@ just pointing at `plot.py` instead of `generate.py`.
 
 - The first argument of `call()` must be a relative path containing a separator,
   so write `"./plot.py"`, not `"plot.py"`.
-- In `run()`, the `out` argument is always a list, even when a single output path
-  was passed to `call()`. Use `out[0]` where the old `run()` could use `out` directly.
-- Replace `script(..., optional=True)` with `call(..., optional=True)`;
-  the value is forwarded to the run steps automatically.
+- In `run()`, the `inp` and `out` arguments are always lists,
+  even when a single path was passed to `call()`.
+  Use `inp[0]` and `out[0]` where the old `run()` could use `inp` and `out` directly.
+- Do not translate `script("foo.py", optional=True)`
+  into `call("./foo.py", "plan", planning=True, optional=True)`:
+  `optional` and `planning` are mutually exclusive, so this raises an error.
+  Unlike `script()`, `call()` does not forward `optional` to the run steps.
+  Instead, set it on the run steps inside `plan()`,
+  e.g. `call("./foo.py", "run", ..., optional=True)`.
 - The `step_info=...` argument of `script()` is no longer needed:
   because `plan()` registers the run steps directly, their information is available
   without writing an intermediate JSON file.
