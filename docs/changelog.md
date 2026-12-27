@@ -19,7 +19,12 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
-(no changes yet)
+### Fixed
+
+- On Windows, the workaround for connections that fail to shut down
+  is compatible with upcoming bugfix releases of Python 3.14 and 3.15,
+  in which `asyncio` closes the socket of such a connection by itself.
+  Without this fix, the log could contain an `Unhandled error in exception handler`.
 
 ## [4.3.2][] - 2026-12-10 {: #v4.3.2 }
 

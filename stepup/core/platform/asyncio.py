@@ -162,6 +162,7 @@ def is_aborted_accept(exc: BaseException) -> bool:
     On Windows, the Proactor event loop then raises an `OSError`
     with `winerror` equal to `ERROR_NETNAME_DELETED`,
     as observed with Python 3.11.18 and 3.14.10.
+    Since Python 3.14.11 and 3.15.3, it raises a `ConnectionResetError` instead.
     Other event loops raise a `ConnectionAbortedError` or a `ConnectionResetError`.
     """
     if isinstance(exc, (ConnectionAbortedError, ConnectionResetError)):
@@ -180,6 +181,8 @@ def tolerate_proactor_connection_errors() -> None:
       e.g. a `ConnectionResetError` when the peer has already reset the connection.
       The loop then reports an `Exception in callback`
       and leaves the transport half closed, with an open socket.
+      Since Python 3.14.11 and 3.15.3, the loop copes with a `ConnectionError` by itself,
+      but not with any other `OSError`, such as `WinError 10022`.
       After this function, the loop closes the socket of such a transport,
       marks its protocol as notified of the lost connection,
       and logs the failure at the `DEBUG` level only.
@@ -189,6 +192,7 @@ def tolerate_proactor_connection_errors() -> None:
       the failure also ends a task of the loop's own, which nobody awaits.
       The loop reports it as `Task exception was never retrieved`
       when the task is collected.
+      Python 3.14.11 and 3.15.3 no longer do this.
       After this function, that report is logged at the `DEBUG` level only.
       What the failed accept means for the listening socket is up to the code that accepts.
 
@@ -219,6 +223,10 @@ def _handle_proactor_connection_error(
 
 # As of Python 3.14.10, the failing call is `self._sock.shutdown(socket.SHUT_RDWR)`
 # in the `finally` block of `_ProactorBasePipeTransport._call_connection_lost`.
+# Python 3.14.11 and 3.15.3 ignore a `ConnectionError` of this call (CPython gh-160429),
+# while any other `OSError` still skips the rest of the block.
+# The 3.14 and 3.15 branches, as of December 2026, also ignore `ENOTCONN`
+# and complete the block before any other `OSError` is reported (CPython gh-163645).
 # The `getattr` lets the handler fall back to the default one if a later Python drops the method.
 _CALL_CONNECTION_LOST = getattr(
     proactor_events._ProactorBasePipeTransport, "_call_connection_lost", None
@@ -244,16 +252,19 @@ def _tolerate_failed_shutdown(context: dict[str, Any]) -> bool:
     transport = callback.__self__
     logger.debug("Closing a socket that failed to shut down: %r", exception)
     # These are the remaining statements of the `finally` block, except for the detach.
+    # The socket is `None` when the Python version completes the block despite the failure.
     # Without `_called_connection_lost`, a later `_force_close` of the transport
     # would notify the protocol a second time.
-    transport._sock.close()
-    transport._sock = None
+    if transport._sock is not None:
+        transport._sock.close()
+        transport._sock = None
     transport._called_connection_lost = True
     return True
 
 
 # As of Python 3.14.10, `IocpProactor.accept` wraps the future of every accept in a task
 # that runs this coroutine, which re-raises a failure of the accept.
+# Since Python 3.14.11 and 3.15.3, it ignores a reset connection (CPython gh-93821).
 # The name is compared as a string, because the class only exists on Windows.
 _ACCEPT_CORO_QUALNAME = "IocpProactor.accept.<locals>.accept_coro"
 

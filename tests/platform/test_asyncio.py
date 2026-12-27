@@ -331,7 +331,11 @@ async def test_signal_handlers_without_signals():
 
 
 class FailingShutdownSocket:
-    """A stand-in for a socket whose shutdown fails, as on Windows after a reset by the peer."""
+    """A stand-in for a socket whose shutdown fails, as on Windows after the peer has closed it.
+
+    The error is not a `ConnectionError`,
+    because Python 3.14.11 and 3.15.3 handle those without reporting them.
+    """
 
     def __init__(self):
         self.closed = False
@@ -340,7 +344,7 @@ class FailingShutdownSocket:
         return -1 if self.closed else 1234
 
     def shutdown(self, how: int):
-        raise ConnectionResetError(10054, "An existing connection was forcibly closed")
+        raise OSError(10022, "An invalid argument was supplied")
 
     def close(self):
         self.closed = True
@@ -375,10 +379,10 @@ async def _close_proactor_transport() -> tuple[
 
 async def test_proactor_shutdown_error_without_handler(caplog: pytest.LogCaptureFixture):
     # This imitates the failure that tolerate_proactor_connection_errors handles.
-    transport, sock, protocol = await _close_proactor_transport()
+    transport, _, protocol = await _close_proactor_transport()
     assert "Exception in callback" in caplog.text
-    assert "ConnectionResetError" in caplog.text
-    assert not sock.closed
+    assert "An invalid argument was supplied" in caplog.text
+    # Whether the socket is closed is not tested, because it depends on the Python version.
     assert protocol.lost == 1
     # Avoid a ResourceWarning when the transport is collected.
     transport._sock = None

@@ -16,12 +16,14 @@ that are harmless to a server, both caused by a peer that resets its connection:
 
 - The shutdown of a socket in `_ProactorBasePipeTransport._call_connection_lost` fails,
   and the loop leaves a half closed transport behind.
+  Since Python 3.14.11 and 3.15.3, the loop ignores a `ConnectionError` here (CPython gh-160429),
+  but not other errors, such as the `WinError 10022` observed on Windows 11.
   This traceback shows up at the end of a build, and under `STEPUP_DEBUG`
   `scan_director_log` makes it fatal, which would make the tests flaky.
 - An accept fails with `ERROR_NETNAME_DELETED`,
   after which `BaseProactorEventLoop._start_serving` closes the listening socket (CPython gh-93821),
   so that every later client of the director is refused.
-  Upstream fixed this in Python 3.14 and 3.15 only.
+  Upstream fixed this in Python 3.14.11 and 3.15.3, and not in 3.13 or older.
 
 `tolerate_proactor_connection_errors()` is called by `async_main` (`director/__main__.py`)
 and `_async_build` (`cli/build.py`), before they start any server or connection.
